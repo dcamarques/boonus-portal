@@ -7,17 +7,17 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=5" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
   <!-- TOAST DE NOTIFICAÇÕES -->
-  <div id="toast-container" class="toast-container"></div>
+  <div id="toast-container" class="toast-container no-print"></div>
 
   <!-- ===================================================================== -->
   <!-- TELA 1: AUTENTICAÇÃO (LOGIN, CADASTRO E DESBLOQUEIO / NOVA SENHA)     -->
   <!-- ===================================================================== -->
-  <main id="auth-view" class="auth-wrapper">
+  <main id="auth-view" class="auth-wrapper no-print">
     <div class="auth-card">
       <div class="brand-header">
         <div class="brand-badge">BOONUS</div>
@@ -106,7 +106,7 @@
   <!-- ===================================================================== -->
   <!-- TELA 2: DASHBOARD PRINCIPAL DE OPERAÇÕES DE CRÉDITO                   -->
   <!-- ===================================================================== -->
-  <div id="app-view" class="app-wrapper hidden">
+  <div id="app-view" class="app-wrapper hidden no-print">
     <!-- Topbar -->
     <header class="topbar">
       <div class="topbar-left">
@@ -186,7 +186,7 @@
   <!-- ===================================================================== -->
   <!-- MODAL 1: CRIAR NOVA OPERAÇÃO DE CRÉDITO                               -->
   <!-- ===================================================================== -->
-  <div id="modal-new-op" class="modal-backdrop hidden">
+  <div id="modal-new-op" class="modal-backdrop hidden no-print">
     <div class="modal-card modal-lg">
       <div class="modal-header">
         <h3>Nova Operação de Crédito</h3>
@@ -281,7 +281,7 @@
   <!-- ===================================================================== -->
   <!-- MODAL 2: DETALHES DA OPERAÇÃO E EDIÇÃO PARCELA A PARCELA              -->
   <!-- ===================================================================== -->
-  <div id="modal-op-details" class="modal-backdrop hidden">
+  <div id="modal-op-details" class="modal-backdrop hidden no-print">
     <div class="modal-card modal-xl">
       <div class="modal-header">
         <div>
@@ -289,6 +289,7 @@
           <small id="detail-op-subtitle" class="panel-sub"></small>
         </div>
         <div class="modal-header-actions">
+          <button type="button" id="btn-export-pdf" class="btn btn-gold btn-sm">📄 Gerar PDF</button>
           <button type="button" id="btn-delete-op" class="btn btn-danger btn-sm">Excluir Operação</button>
           <button type="button" class="modal-close" data-close="modal-op-details">&times;</button>
         </div>
@@ -321,7 +322,7 @@
 
         <div id="det-projecao-aviso" class="alert-info hidden"></div>
 
-        <!-- Tabela de Parcelas na Ordem Solicitada + Valor p/ Pagamento Hoje -->
+        <!-- Tabela de Parcelas -->
         <div class="table-responsive max-h-table">
           <table class="data-table">
             <thead>
@@ -347,7 +348,7 @@
   <!-- ===================================================================== -->
   <!-- MODAL 3: EDITAR PARCELA INDIVIDUAL (ÍCONE DE LÁPIS)                   -->
   <!-- ===================================================================== -->
-  <div id="modal-edit-installment" class="modal-backdrop hidden">
+  <div id="modal-edit-installment" class="modal-backdrop hidden no-print">
     <div class="modal-card modal-sm">
       <div class="modal-header">
         <h3 id="edit-inst-title">Editar Parcela #1</h3>
@@ -403,6 +404,11 @@
     </div>
   </div>
 
-  <script src="app.js?v=4"></script>
+  <!-- ===================================================================== -->
+  <!-- ÁREA EXCLUSIVA PARA IMPRESSÃO / EXPORTAÇÃO PDF EXECUTIVA              -->
+  <!-- ===================================================================== -->
+  <section id="print-report-area" class="print-only"></section>
+
+  <script src="app.js?v=5"></script>
 </body>
 </html>
