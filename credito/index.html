@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Boonus Crédito | Simulador e Gestão de Operações</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <!-- TOAST DE NOTIFICAÇÕES -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- ===================================================================== -->
+  <!-- TELA 1: AUTENTICAÇÃO (LOGIN, CADASTRO E DESBLOQUEIO / NOVA SENHA)     -->
+  <!-- ===================================================================== -->
+  <main id="auth-view" class="auth-wrapper">
+    <div class="auth-card">
+      <div class="brand-header">
+        <div class="brand-badge">BOONUS</div>
+        <h1>Gestão de Crédito</h1>
+        <p>Simulação financeira, marcação a valor presente e controle de carteira</p>
+      </div>
+
+      <!-- Abas Login / Primeiro Acesso -->
+      <div id="auth-tabs" class="auth-tabs">
+        <button type="button" class="tab-btn active" data-tab="login">Entrar</button>
+        <button type="button" class="tab-btn" data-tab="signup">Primeiro Acesso</button>
+      </div>
+
+      <!-- Formulário de Login -->
+      <form id="form-login" class="auth-form">
+        <div class="form-group">
+          <label for="login-email">E-mail</label>
+          <input type="email" id="login-email" placeholder="seu@email.com" required autocomplete="email" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">Senha</label>
+          <div class="password-wrapper">
+            <input type="password" id="login-password" placeholder="••••••••" required autocomplete="current-password" />
+            <button type="button" class="toggle-pass" data-target="login-password" title="Mostrar/ocultar senha">👁️</button>
+          </div>
+        </div>
+        <div id="login-alert" class="alert-box hidden"></div>
+        <button type="submit" id="btn-login" class="btn btn-primary btn-block">Acessar Plataforma</button>
+        <button type="button" id="btn-forgot-password" class="btn-link">Esqueci minha senha / Desbloquear acesso</button>
+      </form>
+
+      <!-- Formulário de Primeiro Acesso (Cadastro) -->
+      <form id="form-signup" class="auth-form hidden">
+        <div class="form-group">
+          <label for="signup-name">Nome ou Escritório</label>
+          <input type="text" id="signup-name" placeholder="Ex: Dennis Marques" required />
+        </div>
+        <div class="form-group">
+          <label for="signup-email">E-mail</label>
+          <input type="email" id="signup-email" placeholder="seu@email.com" required autocomplete="email" />
+        </div>
+        <div class="form-group">
+          <label for="signup-password">Crie uma Senha (mín. 6 caracteres)</label>
+          <div class="password-wrapper">
+            <input type="password" id="signup-password" minlength="6" placeholder="••••••••" required autocomplete="new-password" />
+            <button type="button" class="toggle-pass" data-target="signup-password" title="Mostrar/ocultar senha">👁️</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="signup-password-confirm">Confirme a Senha</label>
+          <div class="password-wrapper">
+            <input type="password" id="signup-password-confirm" minlength="6" placeholder="••••••••" required autocomplete="new-password" />
+            <button type="button" class="toggle-pass" data-target="signup-password-confirm" title="Mostrar/ocultar senha">👁️</button>
+          </div>
+        </div>
+        <div id="signup-alert" class="alert-box hidden"></div>
+        <button type="submit" id="btn-signup" class="btn btn-primary btn-block">Cadastrar e Entrar</button>
+      </form>
+
+      <!-- Formulário de Redefinição de Senha (aberto via link de desbloqueio por e-mail) -->
+      <form id="form-reset-password" class="auth-form hidden">
+        <div class="reset-header">
+          <h3>Criar Nova Senha e Desbloquear Acesso</h3>
+          <p>Defina sua nova senha abaixo para restabelecer imediatamente o acesso à sua carteira.</p>
+        </div>
+        <div class="form-group">
+          <label for="new-password">Nova Senha (mín. 6 caracteres)</label>
+          <div class="password-wrapper">
+            <input type="password" id="new-password" minlength="6" placeholder="••••••••" required />
+            <button type="button" class="toggle-pass" data-target="new-password">👁️</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="new-password-confirm">Confirme a Nova Senha</label>
+          <div class="password-wrapper">
+            <input type="password" id="new-password-confirm" minlength="6" placeholder="••••••••" required />
+            <button type="button" class="toggle-pass" data-target="new-password-confirm">👁️</button>
+          </div>
+        </div>
+        <div id="reset-alert" class="alert-box hidden"></div>
+        <button type="submit" id="btn-save-new-password" class="btn btn-primary btn-block">Salvar Nova Senha e Desbloquear</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- TELA 2: DASHBOARD PRINCIPAL DE OPERAÇÕES DE CRÉDITO                   -->
+  <!-- ===================================================================== -->
+  <div id="app-view" class="app-wrapper hidden">
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand-badge">BOONUS</span>
+        <div>
+          <h2>Operações de Crédito</h2>
+          <small id="indices-ticker">Carregando índices oficiais BCB (CDI, Selic, IPCA)...</small>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <span id="user-display" class="user-pill"></span>
+        <button type="button" id="btn-open-new-op" class="btn btn-primary">+ Nova Operação</button>
+        <button type="button" id="btn-logout" class="btn btn-outline">Sair</button>
+      </div>
+    </header>
+
+    <!-- Cards Resumo da Carteira -->
+    <section class="summary-grid">
+      <div class="summary-card">
+        <span class="summary-label">Total Principal Contratado</span>
+        <strong id="kpi-principal" class="summary-value">R$ 0,00</strong>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">Saldo Devedor Atual (Valor Presente)</span>
+        <strong id="kpi-saldo-atual" class="summary-value text-gold">R$ 0,00</strong>
+        <small class="summary-hint">Liquidação antecipada descontando juros futuros</small>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">Saldo Devedor Final (Fluxo Futuro)</span>
+        <strong id="kpi-saldo-final" class="summary-value">R$ 0,00</strong>
+        <small class="summary-hint">Soma das parcelas vincendas até o término</small>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">Operações Ativas</span>
+        <strong id="kpi-ativas" class="summary-value">0</strong>
+      </div>
+    </section>
+
+    <!-- Lista de Operações -->
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h3>Carteira de Operações</h3>
+          <p class="panel-sub">Clique em uma operação para abrir o cronograma completo e editar parcelas</p>
+        </div>
+        <div class="panel-actions">
+          <input type="text" id="search-op" class="search-input" placeholder="Filtrar por nome (ex: Marcus)..." />
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Data Início</th>
+              <th>Nome</th>
+              <th>Indexador / Taxa</th>
+              <th class="text-right">R$ Principal</th>
+              <th class="text-right">R$ Parcela</th>
+              <th class="text-center">Parcelas Pagas</th>
+              <th class="text-center">Próx. Vencto</th>
+              <th class="text-right">Saldo Devedor Atual<br><small>(c/ desconto antecipação)</small></th>
+              <th class="text-right">Saldo Devedor Final<br><small>(fluxo normal)</small></th>
+            </tr>
+          </thead>
+          <tbody id="operations-tbody">
+            <tr>
+              <td colspan="10" class="empty-state">Carregando operações...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: CRIAR NOVA OPERAÇÃO DE CRÉDITO                               -->
+  <!-- ===================================================================== -->
+  <div id="modal-new-op" class="modal-backdrop hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3>Nova Operação de Crédito</h3>
+        <button type="button" class="modal-close" data-close="modal-new-op">&times;</button>
+      </div>
+      <form id="form-new-op" class="modal-body">
+        <div class="form-grid">
+          <div class="form-group col-span-2">
+            <label for="op-nome">Nome da Operação (Identificação)</label>
+            <input type="text" id="op-nome" placeholder="Ex: Marcus - Capital de Giro" required />
+          </div>
+
+          <div class="form-group">
+            <label for="op-principal">Valor Principal (R$)</label>
+            <input type="text" id="op-principal" inputmode="decimal" placeholder="50.000,00" required />
+          </div>
+
+          <div class="form-group">
+            <label for="op-data-inicio">Data da Operação</label>
+            <input type="date" id="op-data-inicio" required />
+          </div>
+
+          <div class="form-group">
+            <label for="op-qtd-parcelas">Quantidade de Parcelas</label>
+            <input type="number" id="op-qtd-parcelas" min="1" max="480" value="12" required />
+          </div>
+
+          <div class="form-group">
+            <label for="op-primeiro-vencto">Data do 1º Pagamento <small class="badge-util">(+30d dia útil)</small></label>
+            <input type="date" id="op-primeiro-vencto" required />
+          </div>
+
+          <div class="form-group">
+            <label for="op-tipo-taxa">Tipo de Taxa / Indexador</label>
+            <select id="op-tipo-taxa" required>
+              <option value="PREFIXADO">Pré-fixada (% a.m.)</option>
+              <option value="CDI_MAIS">CDI + Taxa fixa (% a.m.)</option>
+              <option value="SELIC">Selic (Base Oficial BCB)</option>
+              <option value="IPCA_MAIS">IPCA + Taxa fixa (% a.m.)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="op-taxa" id="label-op-taxa">Taxa Fixa (% a.m.)</label>
+            <input type="number" id="op-taxa" step="0.0001" min="0" value="1.50" required />
+            <small id="hint-op-taxa" class="field-hint">Informe 0,00 para 100% do indexador.</small>
+          </div>
+        </div>
+
+        <!-- Preview Financeiro em Tempo Real antes de Salvar -->
+        <div id="simulation-preview" class="simulation-box">
+          <div class="sim-header">
+            <strong>Resumo da Simulação (Tabela Price)</strong>
+            <span id="sim-badge-tipo" class="badge-info">Pré-fixado</span>
+          </div>
+          <div class="sim-metrics">
+            <div>
+              <span>Parcela Estimada</span>
+              <strong id="sim-parcela">R$ 0,00</strong>
+            </div>
+            <div>
+              <span>Custo Total de Juros</span>
+              <strong id="sim-custo-total">R$ 0,00</strong>
+            </div>
+            <div>
+              <span>Saldo Final Total (Contrato)</span>
+              <strong id="sim-saldo-final">R$ 0,00</strong>
+            </div>
+          </div>
+          <p id="sim-observacao" class="sim-note"></p>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modal-new-op">Cancelar</button>
+          <button type="submit" id="btn-save-op" class="btn btn-primary">Salvar Operação</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: DETALHES DA OPERAÇÃO E EDIÇÃO PARCELA A PARCELA              -->
+  <!-- ===================================================================== -->
+  <div id="modal-op-details" class="modal-backdrop hidden">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <div>
+          <h3 id="detail-op-title">Detalhes da Operação</h3>
+          <small id="detail-op-subtitle" class="panel-sub"></small>
+        </div>
+        <div class="modal-header-actions">
+          <button type="button" id="btn-delete-op" class="btn btn-danger btn-sm">Excluir Operação</button>
+          <button type="button" class="modal-close" data-close="modal-op-details">&times;</button>
+        </div>
+      </div>
+
+      <div class="modal-body">
+        <!-- Indicadores da Operação Aberta -->
+        <div class="detail-kpis">
+          <div class="detail-kpi">
+            <span>Principal</span>
+            <strong id="det-principal">R$ 0,00</strong>
+          </div>
+          <div class="detail-kpi">
+            <span>Pagas / Total</span>
+            <strong id="det-progresso">0 / 0</strong>
+          </div>
+          <div class="detail-kpi">
+            <span>Saldo Devedor Atual (Antecipação)</span>
+            <strong id="det-saldo-atual" class="text-gold">R$ 0,00</strong>
+          </div>
+          <div class="detail-kpi">
+            <span>Saldo Devedor Final (Normal)</span>
+            <strong id="det-saldo-final">R$ 0,00</strong>
+          </div>
+        </div>
+
+        <div id="det-projecao-aviso" class="alert-info hidden"></div>
+
+        <!-- Tabela de Parcelas -->
+        <div class="table-responsive max-h-table">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="text-center">Nº</th>
+                <th>Vencimento</th>
+                <th class="text-right">Valor Parcela</th>
+                <th class="text-center">Status</th>
+                <th>Data Pgto</th>
+                <th class="text-right">Valor Pago</th>
+                <th class="text-center">Editar</th>
+              </tr>
+            </thead>
+            <tbody id="installments-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: EDITAR PARCELA INDIVIDUAL (ÍCONE DE LÁPIS)                   -->
+  <!-- ===================================================================== -->
+  <div id="modal-edit-installment" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="edit-inst-title">Editar Parcela #1</h3>
+        <button type="button" class="modal-close" data-close="modal-edit-installment">&times;</button>
+      </div>
+      <form id="form-edit-installment" class="modal-body">
+        <input type="hidden" id="edit-inst-id" />
+
+        <div class="form-group">
+          <label for="edit-inst-vencto">Data de Vencimento</label>
+          <input type="date" id="edit-inst-vencto" required />
+        </div>
+
+        <div class="form-group">
+          <label for="edit-inst-valor">Valor da Parcela (R$)</label>
+          <input type="text" id="edit-inst-valor" inputmode="decimal" required />
+        </div>
+
+        <div class="form-group checkbox-row">
+          <input type="checkbox" id="edit-inst-paga" />
+          <label for="edit-inst-paga">Parcela Paga / Liquidada</label>
+        </div>
+
+        <div id="paid-fields" class="hidden">
+          <div class="form-group">
+            <label for="edit-inst-data-pgto">Data do Pagamento</label>
+            <input type="date" id="edit-inst-data-pgto" />
+          </div>
+          <div class="form-group">
+            <label for="edit-inst-valor-pago">Valor Efetivamente Pago (R$)</label>
+            <input type="text" id="edit-inst-valor-pago" inputmode="decimal" />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modal-edit-installment">Cancelar</button>
+          <button type="submit" id="btn-save-inst" class="btn btn-primary">Salvar Parcela</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
