@@ -399,10 +399,6 @@ function calculatePriceSchedule(principal, dataInicioISO, qtdParcelas, firstDueI
   return { parcelas, valorIOF, baseFinanciada };
 }
 
-/**
- * Evolui o saldo devedor desde a data_inicio até uma data alvo (targetDateObj),
- * abatendo todas as parcelas pagas em ordem cronológica.
- */
 function evolveBalanceToDate(op, allInstallments, targetDateObj) {
   const startDate = parseLocalDate(op.data_inicio);
   const effectiveRatePercent = getEffectiveMonthlyRatePercent(op.tipo_taxa, op.taxa_mensal);
@@ -495,7 +491,6 @@ function computeOperationMetrics(op, parcelas) {
 
   let saldoCurva = evolveBalanceToDate(op, sorted, today);
 
-  // Se houver parcelas editadas manualmente sem recálculo estrutural, usa equivalência a valor presente
   const temEdicaoManualIsolada = sorted.some(p => !p.paga && p.editada_manualmente);
   if (temEdicaoManualIsolada && saldoCurva === 0) {
     let vpManual = 0;
@@ -1192,20 +1187,29 @@ function openOperationDetails(opId) {
 
 const chkPaga = document.getElementById("edit-inst-paga");
 const paidFields = document.getElementById("paid-fields");
-const recalcModeBox = document.getElementById("recalc-mode-box");
 const selectRecalcMode = document.getElementById("edit-inst-recalc-mode");
 const recalcModeHint = document.getElementById("recalc-mode-hint");
+const paymentDiffStatus = document.getElementById("payment-diff-status");
 
-function updateRecalcBoxVisibility() {
+function updatePaymentDifferenceFeedback() {
   if (!chkPaga.checked) {
-    recalcModeBox.classList.add("hidden");
+    paymentDiffStatus.textContent = "";
     return;
   }
   const valorParcela = parseBRLInput(document.getElementById("edit-inst-valor").value);
   const valorPago = parseBRLInput(document.getElementById("edit-inst-valor-pago").value);
-  const diff = Math.abs(valorPago - valorParcela);
+  const diff = valorPago - valorParcela;
 
-  recalcModeBox.classList.toggle("hidden", diff < 0.01);
+  if (Math.abs(diff) < 0.01) {
+    paymentDiffStatus.textContent = "Pagamento integral (sem diferença em relação ao previsto).";
+    paymentDiffStatus.style.color = "#059669";
+  } else if (diff < 0) {
+    paymentDiffStatus.textContent = `Pagamento a menor de ${formatCurrency(Math.abs(diff))}. Escolha abaixo como tratar a diferença nas parcelas futuras:`;
+    paymentDiffStatus.style.color = "#d97706";
+  } else {
+    paymentDiffStatus.textContent = `Amortização extra de ${formatCurrency(diff)}. Escolha abaixo como abater nas parcelas futuras:`;
+    paymentDiffStatus.style.color = "#1e40af";
+  }
 }
 
 selectRecalcMode.addEventListener("change", () => {
@@ -1232,11 +1236,11 @@ chkPaga.addEventListener("change", () => {
       document.getElementById("edit-inst-valor-pago").value = document.getElementById("edit-inst-valor").value;
     }
   }
-  updateRecalcBoxVisibility();
+  updatePaymentDifferenceFeedback();
 });
 
-document.getElementById("edit-inst-valor").addEventListener("input", updateRecalcBoxVisibility);
-document.getElementById("edit-inst-valor-pago").addEventListener("input", updateRecalcBoxVisibility);
+document.getElementById("edit-inst-valor").addEventListener("input", updatePaymentDifferenceFeedback);
+document.getElementById("edit-inst-valor-pago").addEventListener("input", updatePaymentDifferenceFeedback);
 
 function openEditInstallmentModal(instId) {
   const op = state.operations.find(o => o.id === state.currentOpId);
@@ -1263,19 +1267,10 @@ function openEditInstallmentModal(instId) {
       : Number(inst.valor_parcela).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   selectRecalcMode.value = "RECALC_PARCELA";
-  updateRecalcBoxVisibility();
+  updatePaymentDifferenceFeedback();
   modalEditInst.classList.remove("hidden");
 }
 
-/**
- * Recalcula as parcelas futuras em aberto após um pagamento com valor diferente:
- * - RECALC_PARCELA: calcula o saldo remanescente exato na data do pagamento e gera
- *   nova Tabela Price sobre as parcelas futuras em aberto mantendo as datas de vencimento.
- * - ABATER_PRAZO: evolui o saldo remanescente vencimento a vencimento mantendo o valor
- *   da parcela contratada; se houver amortização extra, quita/remove as últimas parcelas
- *   e ajusta o resíduo na nova última parcela; se houver pagamento a menor, adiciona o
- *   saldo residual nas últimas parcelas (criando parcela extra se necessário).
- */
 async function applyFutureInstallmentsRecalculation(op, updatedInstallmentsList, paymentDateISO, mode) {
   const openInstallments = updatedInstallmentsList
     .filter(p => !p.paga)
@@ -1351,14 +1346,12 @@ async function applyFutureInstallmentsRecalculation(op, updatedInstallmentsList,
       const saldoComJuros = saldo + juros;
 
       if (saldoComJuros <= 0.01) {
-        // Parcela eliminada pela antecipação (redução de prazo)
         toDeleteIds.push(inst.id);
         continue;
       }
 
       if (idx < openInstallments.length - 1) {
         if (saldoComJuros <= standardPmt + 0.01) {
-          // Esta parcela passa a ser a nova última parcela quitando o resíduo
           const amort = saldo;
           await supabaseClient
             .from("CRED_parcelas")
@@ -1372,7 +1365,6 @@ async function applyFutureInstallmentsRecalculation(op, updatedInstallmentsList,
             .eq("id", inst.id);
           saldo = 0;
         } else {
-          // Mantém o valor padrão da parcela
           const amort = standardPmt - juros;
           saldo = Math.max(0, saldoComJuros - standardPmt);
           await supabaseClient
@@ -1387,7 +1379,6 @@ async function applyFutureInstallmentsRecalculation(op, updatedInstallmentsList,
             .eq("id", inst.id);
         }
       } else {
-        // Última parcela existente: absorve o saldo residual (seja menor ou maior que a parcela padrão)
         await supabaseClient
           .from("CRED_parcelas")
           .update({
@@ -1450,7 +1441,6 @@ document.getElementById("form-edit-installment").addEventListener("submit", asyn
 
     if (error) throw error;
 
-    // Se paga com valor diferente, aplica a regra escolhida no seletor para as parcelas futuras
     const op = state.operations.find(o => o.id === state.currentOpId);
     if (op && paga && Math.abs((valorPago || 0) - valorParcela) >= 0.01 && recalcMode !== "NAO_RECALCULAR") {
       const updatedList = op.parcelas.map(p =>
