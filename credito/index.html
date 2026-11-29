@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=3" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -360,7 +360,7 @@
         </div>
 
         <div class="form-group">
-          <label for="edit-inst-valor">Valor da Parcela (R$)</label>
+          <label for="edit-inst-valor">Valor Previsto da Parcela (R$)</label>
           <input type="text" id="edit-inst-valor" inputmode="decimal" required />
         </div>
 
@@ -377,18 +377,19 @@
           <div class="form-group">
             <label for="edit-inst-valor-pago">Valor Efetivamente Pago (R$)</label>
             <input type="text" id="edit-inst-valor-pago" inputmode="decimal" />
+            <small id="payment-diff-status" class="field-hint"></small>
           </div>
 
-          <!-- Seletor de Tratamento para Diferença de Pagamento -->
-          <div id="recalc-mode-box" class="recalc-box hidden">
-            <label for="edit-inst-recalc-mode">Tratamento da Diferença nas Parcelas Futuras</label>
+          <!-- Seletor Sempre Visível Quando Parcela Está Marcada Como Paga -->
+          <div id="recalc-mode-box" class="recalc-box">
+            <label for="edit-inst-recalc-mode">Regra para Parcelas Futuras (se valor pago diferir)</label>
             <select id="edit-inst-recalc-mode">
               <option value="RECALC_PARCELA">Recalcular valor das parcelas futuras (manter prazo)</option>
               <option value="ABATER_PRAZO">Abater/ajustar no prazo (últimas parcelas, manter valor)</option>
               <option value="NAO_RECALCULAR">Não alterar parcelas futuras (apenas registrar)</option>
             </select>
             <small id="recalc-mode-hint" class="field-hint">
-              Redistribui o saldo remanescente na data do pagamento entre as parcelas futuras pela Tabela Price.
+              Redistribui o saldo remanescente na data do pagamento entre as parcelas futuras pela Tabela Price, mantendo o prazo final.
             </small>
           </div>
         </div>
@@ -401,6 +402,6 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>
