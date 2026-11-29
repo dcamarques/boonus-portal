@@ -561,9 +561,18 @@ body {
 }
 
 .data-table td {
-  padding: 12px 14px;
+  padding: 11px 14px;
   border-bottom: 1px solid #f1f5f9;
   white-space: nowrap;
+  vertical-align: middle;
+}
+
+.data-table tfoot td {
+  background: #f8fafc;
+  border-top: 2px solid #cbd5e1;
+  font-weight: 700;
+  color: var(--navy-900);
+  padding: 12px 14px;
 }
 
 .data-table tbody tr.clickable-row {
@@ -573,6 +582,31 @@ body {
 
 .data-table tbody tr.clickable-row:hover {
   background: #f8fafc;
+}
+
+.today-pay-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.today-pay-main {
+  font-weight: 700;
+  color: #a17f1a;
+}
+
+.today-pay-sub {
+  font-size: 0.71rem;
+  font-weight: 500;
+}
+
+.sub-discount {
+  color: var(--success);
+}
+
+.sub-interest {
+  color: var(--danger);
 }
 
 .text-right {
@@ -672,7 +706,7 @@ body {
 
 .modal-sm { max-width: 440px; }
 .modal-lg { max-width: 680px; }
-.modal-xl { max-width: 960px; }
+.modal-xl { max-width: 1060px; }
 
 .modal-header {
   padding: 16px 22px;
