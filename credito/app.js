@@ -1,5 +1,5 @@
 /**
- * BOONUS CRÉDITO - MOTOR FINANCEIRO, IOF OFICIAL BANCÁRIO, RECÁLCULO DE PARCELAS E SUPABASE
+ * BOONUS CRÉDITO - MOTOR FINANCEIRO, IOF OFICIAL BANCÁRIO, PDF EXECUTIVO E SUPABASE
  * Arquitetura: Vanilla JS | Tabela Price c/ Carência Real | IOF Decreto 6.306/2007 | Curva Pro-Rata Die | RLS CRED_
  */
 
@@ -436,11 +436,6 @@ function evolveBalanceToDate(op, allInstallments, targetDateObj) {
   return saldoCurva;
 }
 
-/**
- * Calcula os indicadores da operação E a distribuição exata por parcela para pagamento HOJE,
- * garantindo que a soma das parcelas pendentes na coluna "Valor p/ Pgto Hoje" seja idêntica
- * ao "Saldo Devedor Atual (Antecipação)" do cabeçalho.
- */
 function computeOperationMetrics(op, parcelas) {
   const today = new Date();
   today.setHours(12, 0, 0, 0);
@@ -495,12 +490,8 @@ function computeOperationMetrics(op, parcelas) {
     };
   }
 
-  // 1. Calcula o Saldo Devedor Atual oficial (Curva evoluída até hoje)
   let saldoCurva = evolveBalanceToDate(op, sorted, today);
 
-  // 2. Calcula o valor bruto de cada parcela pendente se paga HOJE:
-  //    - Vincenda (diffDays > 0): VP = Valor_Parcela / (1 + i)^(dias / 30) -> desconto de antecipação
-  //    - Vencida (diffDays < 0): VF = Valor_Parcela * (1 + i)^(dias_atraso / 30) -> juros de atraso
   const openItems = [];
   let sumRawToday = 0;
 
@@ -513,10 +504,8 @@ function computeOperationMetrics(op, parcelas) {
     let rawTodayVal = valorNominal;
     if (iMensal > 0 && diffDays !== 0) {
       if (diffDays > 0) {
-        // Antecipação: traz a valor presente descontando juros futuros
         rawTodayVal = valorNominal / Math.pow(1 + iMensal, diffDays / 30);
       } else {
-        // Atraso: acrescenta juros contratuais pro-rata die pelos dias vencidos
         rawTodayVal = valorNominal * Math.pow(1 + iMensal, Math.abs(diffDays) / 30);
       }
     }
@@ -530,8 +519,6 @@ function computeOperationMetrics(op, parcelas) {
     sumRawToday += rawTodayVal;
   }
 
-  // Define o Saldo Devedor Atual consolidado:
-  // Se houver parcelas vencidas, soma os juros de atraso; caso contrário, usa a curva evoluída até hoje
   const saldoDevedorAtualFinal = Number(
     (hasOverdue
       ? Math.max(saldoCurva, sumRawToday)
@@ -539,8 +526,6 @@ function computeOperationMetrics(op, parcelas) {
     ).toFixed(2)
   );
 
-  // 3. Equaliza proporcionalmente os valores por parcela para que a soma feche EXATAMENTE
-  //    com o Saldo Devedor Atual (Antecipação) do cabeçalho sem diferença de centavos
   const todayBreakdownMap = {};
   if (openItems.length > 0) {
     const scaleFactor = sumRawToday > 0 ? saldoDevedorAtualFinal / sumRawToday : 1;
@@ -558,7 +543,7 @@ function computeOperationMetrics(op, parcelas) {
       const delta = Number((assignedVal - item.valorNominal).toFixed(2));
       todayBreakdownMap[item.id] = {
         valorHoje: assignedVal,
-        delta, // negativo = desconto por antecipação; positivo = juros por atraso
+        delta,
         isOverdue: item.diffDays < 0,
         daysDiff: Math.abs(item.diffDays)
       };
@@ -1160,7 +1145,7 @@ document.getElementById("form-new-op").addEventListener("submit", async (e) => {
 });
 
 // ============================================================================
-// 7. DETALHES DA OPERAÇÃO, EDIÇÃO DE PARCELA E RECÁLCULO FUTURO (PARCELA VS PRAZO)
+// 7. DETALHES DA OPERAÇÃO, PDF EXECUTIVO E EDIÇÃO PARCELA A PARCELA
 // ============================================================================
 
 const modalDetails = document.getElementById("modal-op-details");
@@ -1253,7 +1238,6 @@ function openOperationDetails(opId) {
       `;
     }
 
-    // Ordem solicitada: Nº, Vencimento, Valor Parcela, Valor Pago, Data Pgto, Status, Valor p/ Pgto Hoje, Editar
     return `
       <tr>
         <td class="text-center"><strong>${p.numero_parcela}</strong></td>
@@ -1272,7 +1256,6 @@ function openOperationDetails(opId) {
     `;
   }).join("");
 
-  // Rodapé de totalização comprovando igualdade exata com o Saldo Devedor Atual (Antecipação)
   tfoot.innerHTML = `
     <tr>
       <td colspan="2">Total Pendente / Pago</td>
@@ -1290,6 +1273,149 @@ function openOperationDetails(opId) {
 
   modalDetails.classList.remove("hidden");
 }
+
+// ============================================================================
+// GERADOR DE EXTRATO EXECUTIVO EM PDF DA OPERAÇÃO SELECIONADA
+// ============================================================================
+
+document.getElementById("btn-export-pdf").addEventListener("click", () => {
+  const op = state.operations.find(o => o.id === state.currentOpId);
+  if (!op) return;
+
+  const m = op.metrics;
+  const printArea = document.getElementById("print-report-area");
+  const sorted = [...op.parcelas].sort((a, b) => a.numero_parcela - b.numero_parcela);
+
+  const now = new Date();
+  const dataEmissao = `${formatDateBR(toISODate(now))} às ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+  let sumNominalAbertas = 0;
+  let sumValorPago = 0;
+  let sumValorHoje = 0;
+
+  const rowsHtml = sorted.map(p => {
+    const todayInfo = m.todayBreakdownMap ? m.todayBreakdownMap[p.id] : null;
+    const isOverdue = !p.paga && todayInfo && todayInfo.isOverdue;
+
+    if (p.paga) {
+      sumValorPago += Number(p.valor_pago != null ? p.valor_pago : p.valor_parcela);
+    } else {
+      sumNominalAbertas += Number(p.valor_parcela || 0);
+      if (todayInfo) sumValorHoje += todayInfo.valorHoje;
+    }
+
+    const statusText = p.paga ? "Paga" : isOverdue ? "Vencida" : "Em Aberto";
+    let todayText = "Quitada";
+    if (!p.paga && todayInfo) {
+      if (todayInfo.delta < -0.005) {
+        todayText = `${formatCurrency(todayInfo.valorHoje)} (Desc: -${formatCurrency(Math.abs(todayInfo.delta))})`;
+      } else if (todayInfo.delta > 0.005) {
+        todayText = `${formatCurrency(todayInfo.valorHoje)} (Juros: +${formatCurrency(todayInfo.delta)})`;
+      } else {
+        todayText = formatCurrency(todayInfo.valorHoje);
+      }
+    }
+
+    return `
+      <tr>
+        <td style="text-align:center;"><strong>${p.numero_parcela}</strong></td>
+        <td>${formatDateBR(p.data_vencimento)}</td>
+        <td style="text-align:right;">${formatCurrency(p.valor_parcela)}</td>
+        <td style="text-align:right;">${p.valor_pago != null ? formatCurrency(p.valor_pago) : "-"}</td>
+        <td>${p.data_pagamento ? formatDateBR(p.data_pagamento) : "-"}</td>
+        <td style="text-align:center;">${statusText}</td>
+        <td style="text-align:right;"><strong>${todayText}</strong></td>
+      </tr>
+    `;
+  }).join("");
+
+  const iofInfo = op.cobrar_iof && Number(op.valor_iof) > 0
+    ? ` | IOF Oficial Cobrado: ${formatCurrency(op.valor_iof)}`
+    : " | Sem cobrança de IOF";
+
+  const obsTexto = op.tipo_taxa !== "PREFIXADO"
+    ? `Operação pós-fixada (${formatIndexerLabel(op)}): valores futuros e liquidação antecipada calculados com base nos fechamentos e projeções oficiais do Banco Central (${state.indices.fonte}).${iofInfo}`
+    : `Operação pré-fixada (${formatIndexerLabel(op)}): valores contratuais fixos e desconto a valor presente pela taxa efetiva contratada.${iofInfo}`;
+
+  printArea.innerHTML = `
+    <div class="pdf-header">
+      <div>
+        <div class="pdf-brand">BOONUS CRÉDITO</div>
+        <h1>Extrato de Operação: ${escapeHTML(op.nome_operacao)}</h1>
+      </div>
+      <div class="pdf-meta">
+        <div><strong>Data Início:</strong> ${formatDateBR(op.data_inicio)}</div>
+        <div><strong>Indexador:</strong> ${formatIndexerLabel(op)}</div>
+        <div><strong>Emissão:</strong> ${dataEmissao}</div>
+      </div>
+    </div>
+
+    <div class="pdf-kpis">
+      <div class="pdf-kpi-box">
+        <span>Principal Liberado</span>
+        <strong>${formatCurrency(op.valor_principal)}</strong>
+      </div>
+      <div class="pdf-kpi-box">
+        <span>Parcelas Pagas / Total</span>
+        <strong>${m.pagasCount} / ${m.totalParcelas} (${m.status})</strong>
+      </div>
+      <div class="pdf-kpi-box">
+        <span>Saldo Devedor Atual (Antecipação)</span>
+        <strong>${formatCurrency(m.saldoDevedorAtual)}</strong>
+      </div>
+      <div class="pdf-kpi-box">
+        <span>Saldo Devedor Final (Normal)</span>
+        <strong>${formatCurrency(m.saldoDevedorFinal)}</strong>
+      </div>
+    </div>
+
+    <div class="pdf-note">${obsTexto}</div>
+
+    <table class="pdf-table">
+      <thead>
+        <tr>
+          <th style="text-align:center;">Nº</th>
+          <th>Vencimento</th>
+          <th style="text-align:right;">Valor Parcela</th>
+          <th style="text-align:right;">Valor Pago</th>
+          <th>Data Pgto</th>
+          <th style="text-align:center;">Status</th>
+          <th style="text-align:right;">Valor p/ Pgto Hoje</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="2">Total Pendente / Pago</td>
+          <td style="text-align:right;">${formatCurrency(sumNominalAbertas)}</td>
+          <td style="text-align:right;">${formatCurrency(sumValorPago)}</td>
+          <td colspan="2"></td>
+          <td style="text-align:right;">${formatCurrency(sumValorHoje)}</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="pdf-footer">
+      Documento gerado eletronicamente pela plataforma Boonus Crédito (boonus.app.br/credito) em ${dataEmissao}.
+    </div>
+  `;
+
+  const originalTitle = document.title;
+  const safeFileName = op.nome_operacao.replace(/[^a-zA-Z0-9À-ÿ _-]/g, "").trim() || "Operacao";
+  document.title = `Boonus_Credito_${safeFileName}`;
+
+  window.print();
+
+  setTimeout(() => {
+    document.title = originalTitle;
+  }, 500);
+});
+
+// ============================================================================
+// EDIÇÃO DE PARCELA INDIVIDUAL E RECÁLCULO FUTURO
+// ============================================================================
 
 const chkPaga = document.getElementById("edit-inst-paga");
 const paidFields = document.getElementById("paid-fields");
