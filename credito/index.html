@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=3" />
+  <link rel="stylesheet" href="style.css?v=4" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -321,7 +321,7 @@
 
         <div id="det-projecao-aviso" class="alert-info hidden"></div>
 
-        <!-- Tabela de Parcelas -->
+        <!-- Tabela de Parcelas na Ordem Solicitada + Valor p/ Pagamento Hoje -->
         <div class="table-responsive max-h-table">
           <table class="data-table">
             <thead>
@@ -329,13 +329,15 @@
                 <th class="text-center">Nº</th>
                 <th>Vencimento</th>
                 <th class="text-right">Valor Parcela</th>
-                <th class="text-center">Status</th>
-                <th>Data Pgto</th>
                 <th class="text-right">Valor Pago</th>
+                <th>Data Pgto</th>
+                <th class="text-center">Status</th>
+                <th class="text-right">Valor p/ Pgto Hoje<br><small>(desc. antecipação / juros atraso)</small></th>
                 <th class="text-center">Editar</th>
               </tr>
             </thead>
             <tbody id="installments-tbody"></tbody>
+            <tfoot id="installments-tfoot"></tfoot>
           </table>
         </div>
       </div>
@@ -380,7 +382,6 @@
             <small id="payment-diff-status" class="field-hint"></small>
           </div>
 
-          <!-- Seletor Sempre Visível Quando Parcela Está Marcada Como Paga -->
           <div id="recalc-mode-box" class="recalc-box">
             <label for="edit-inst-recalc-mode">Regra para Parcelas Futuras (se valor pago diferir)</label>
             <select id="edit-inst-recalc-mode">
@@ -402,6 +403,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
