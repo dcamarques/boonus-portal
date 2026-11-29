@@ -196,7 +196,7 @@
         <div class="form-grid">
           <div class="form-group col-span-2">
             <label for="op-nome">Nome da Operação (Identificação)</label>
-            <input type="text" id="op-nome" placeholder="Ex: Marcus - Capital de Giro" required />
+            <input type="text" id="op-nome" placeholder="Digite o nome" required />
           </div>
 
           <div class="form-group">
@@ -205,8 +205,8 @@
           </div>
 
           <div class="form-group">
-            <label for="op-data-inicio">Data da Operação</label>
-            <input type="date" id="op-data-inicio" required />
+            <label for="op-data-inicio">Data da Operação (dd/mm/aaaa)</label>
+            <input type="text" id="op-data-inicio" class="date-br-input" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" required />
           </div>
 
           <div class="form-group">
@@ -216,7 +216,7 @@
 
           <div class="form-group">
             <label for="op-primeiro-vencto">Data do 1º Pagamento <small class="badge-util">(+30d dia útil)</small></label>
-            <input type="date" id="op-primeiro-vencto" required />
+            <input type="text" id="op-primeiro-vencto" class="date-br-input" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" required />
           </div>
 
           <div class="form-group">
@@ -234,6 +234,13 @@
             <input type="number" id="op-taxa" step="0.0001" min="0" value="1.50" required />
             <small id="hint-op-taxa" class="field-hint">Informe 0,00 para 100% do indexador.</small>
           </div>
+
+          <div class="form-group col-span-2 iof-toggle-box">
+            <div class="checkbox-row">
+              <input type="checkbox" id="op-cobrar-iof" checked />
+              <label for="op-cobrar-iof">Cobrar IOF oficial bancário (0,38% flat + 0,0082% ao dia, teto 365 dias, financiado no saldo)</label>
+            </div>
+          </div>
         </div>
 
         <!-- Preview Financeiro em Tempo Real antes de Salvar -->
@@ -242,13 +249,17 @@
             <strong>Resumo da Simulação (Tabela Price)</strong>
             <span id="sim-badge-tipo" class="badge-info">Pré-fixado</span>
           </div>
+          <div id="sim-iof-banner" class="iof-info-banner">
+            <span>IOF Oficial Cobrado (Financiado):</span>
+            <strong id="sim-iof-valor">R$ 0,00</strong>
+          </div>
           <div class="sim-metrics">
             <div>
               <span>Parcela Estimada</span>
               <strong id="sim-parcela">R$ 0,00</strong>
             </div>
             <div>
-              <span>Custo Total de Juros</span>
+              <span>Custo Total (Juros + IOF)</span>
               <strong id="sim-custo-total">R$ 0,00</strong>
             </div>
             <div>
@@ -287,8 +298,12 @@
         <!-- Indicadores da Operação Aberta -->
         <div class="detail-kpis">
           <div class="detail-kpi">
-            <span>Principal</span>
+            <span>Principal Liberado</span>
             <strong id="det-principal">R$ 0,00</strong>
+          </div>
+          <div id="det-iof-card" class="detail-kpi hidden">
+            <span>IOF Cobrado</span>
+            <strong id="det-iof">R$ 0,00</strong>
           </div>
           <div class="detail-kpi">
             <span>Pagas / Total</span>
@@ -340,8 +355,8 @@
         <input type="hidden" id="edit-inst-id" />
 
         <div class="form-group">
-          <label for="edit-inst-vencto">Data de Vencimento</label>
-          <input type="date" id="edit-inst-vencto" required />
+          <label for="edit-inst-vencto">Data de Vencimento (dd/mm/aaaa)</label>
+          <input type="text" id="edit-inst-vencto" class="date-br-input" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" required />
         </div>
 
         <div class="form-group">
@@ -356,8 +371,8 @@
 
         <div id="paid-fields" class="hidden">
           <div class="form-group">
-            <label for="edit-inst-data-pgto">Data do Pagamento</label>
-            <input type="date" id="edit-inst-data-pgto" />
+            <label for="edit-inst-data-pgto">Data do Pagamento (dd/mm/aaaa)</label>
+            <input type="text" id="edit-inst-data-pgto" class="date-br-input" inputmode="numeric" maxlength="10" placeholder="dd/mm/aaaa" />
           </div>
           <div class="form-group">
             <label for="edit-inst-valor-pago">Valor Efetivamente Pago (R$)</label>
