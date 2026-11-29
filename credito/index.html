@@ -378,6 +378,19 @@
             <label for="edit-inst-valor-pago">Valor Efetivamente Pago (R$)</label>
             <input type="text" id="edit-inst-valor-pago" inputmode="decimal" />
           </div>
+
+          <!-- Seletor de Tratamento para Diferença de Pagamento -->
+          <div id="recalc-mode-box" class="recalc-box hidden">
+            <label for="edit-inst-recalc-mode">Tratamento da Diferença nas Parcelas Futuras</label>
+            <select id="edit-inst-recalc-mode">
+              <option value="RECALC_PARCELA">Recalcular valor das parcelas futuras (manter prazo)</option>
+              <option value="ABATER_PRAZO">Abater/ajustar no prazo (últimas parcelas, manter valor)</option>
+              <option value="NAO_RECALCULAR">Não alterar parcelas futuras (apenas registrar)</option>
+            </select>
+            <small id="recalc-mode-hint" class="field-hint">
+              Redistribui o saldo remanescente na data do pagamento entre as parcelas futuras pela Tabela Price.
+            </small>
+          </div>
         </div>
 
         <div class="modal-footer">
