@@ -3,7 +3,7 @@
  * Arquitetura: Vanilla JS | Tabela Price | Marcação a Valor Presente | RLS CRED_
  */
 
-const SUPABASE_URL = "https://vlnzhrhzzhbzdvhmsuap.supabase.co/rest/v1/";
+const SUPABASE_URL = "https://vlnzhrhzzhbzdvhmsuap.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_fmqGGaxEPBatRTMzL5sTnw_FWrgvqr6";
 const REDIRECT_URL = "https://boonus.app.br/credito/";
 
