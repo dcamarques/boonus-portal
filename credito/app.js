@@ -1,6 +1,6 @@
 /**
  * BOONUS CRÉDITO - MOTOR FINANCEIRO, IOF OFICIAL BANCÁRIO, INTEGRAÇÃO BCB E SUPABASE
- * Arquitetura: Vanilla JS | Tabela Price | IOF Decreto 6.306/2007 | Marcação a Valor Presente | RLS CRED_
+ * Arquitetura: Vanilla JS | Tabela Price c/ Carência Real | IOF Decreto 6.306/2007 | Curva Pro-Rata Die | RLS CRED_
  */
 
 const SUPABASE_URL = "https://vlnzhrhzzhbzdvhmsuap.supabase.co";
@@ -66,7 +66,12 @@ function parseLocalDate(isoStr) {
   return new Date(y, m - 1, d, 12, 0, 0);
 }
 
-// Converte string digitada no padrão brasileiro dd/mm/aaaa para ISO YYYY-MM-DD (retorna null se inválida)
+function diffDaysBetween(startDateObj, endDateObj) {
+  const msPerDay = 1000 * 60 * 60 * 24;
+  return Math.round((endDateObj.getTime() - startDateObj.getTime()) / msPerDay);
+}
+
+// Converte string digitada no padrão brasileiro dd/mm/aaaa para ISO YYYY-MM-DD
 function brDateToISO(brStr) {
   if (!brStr) return null;
   const clean = brStr.trim();
@@ -93,7 +98,6 @@ function brDateToISO(brStr) {
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
-// Aplica máscara automática dd/mm/aaaa enquanto o usuário digita
 function maskDateBRInput(inputEl) {
   let digits = inputEl.value.replace(/\D/g, "").slice(0, 8);
   if (digits.length >= 5) {
@@ -175,14 +179,12 @@ function nextBusinessDay(dateObj) {
   return current;
 }
 
-// Sugere +30 dias a partir da data da operação e ajusta para o próximo dia útil (retorna dd/mm/aaaa)
 function suggestFirstPaymentDateBR(operationDateISO) {
   const base = parseLocalDate(operationDateISO);
   const plus30 = addDays(base, 30);
   return formatDateBR(toISODate(nextBusinessDay(plus30)));
 }
 
-// Gera vencimentos mensais ajustados para dia útil subsequente
 function generateInstallmentDates(firstDueISO, count) {
   const first = parseLocalDate(firstDueISO);
   const targetDay = first.getDate();
@@ -284,7 +286,7 @@ async function fetchOfficialBCBIndices() {
 }
 
 // ============================================================================
-// 3. MOTOR MATEMÁTICO FINANCEIRO (TABELA PRICE + IOF OFICIAL + VALOR PRESENTE)
+// 3. MOTOR MATEMÁTICO FINANCEIRO (TABELA PRICE + CARÊNCIA REAL + IOF + SALDO CURVA)
 // ============================================================================
 
 function getEffectiveMonthlyRatePercent(tipoTaxa, taxaMensalDigitada) {
@@ -308,31 +310,28 @@ function getEffectiveMonthlyRatePercent(tipoTaxa, taxaMensalDigitada) {
 /**
  * Calcula o IOF oficial bancário (Decreto nº 6.306/2007 - Crédito Pessoa Física):
  * - Alíquota adicional (flat): 0,38% sobre o valor principal
- * - Alíquota diária: 0,0082% ao dia sobre cada parcela de amortização do principal,
- *   limitado ao teto de 365 dias corridos entre a data da operação e o vencimento da parcela.
- * - Como o IOF é financiado (incorporado ao saldo devedor), resolve-se o fator exato de IOF
- *   para que o Principal Liberado permaneça líquido na mão do tomador.
+ * - Alíquota diária: 0,0082% ao dia sobre cada amortização de principal, limitado a 365 dias
  */
 function calculateOfficialIOF(principal, dataInicioISO, qtdParcelas, firstDueISO, monthlyRatePercent) {
-  const ALIQUOTA_FLAT = 0.0038;   // 0,38%
+  const ALIQUOTA_FLAT = 0.0038;     // 0,38%
   const ALIQUOTA_DIARIA = 0.000082; // 0,0082% ao dia
   const TETO_DIAS = 365;
 
-  // Gera cronograma unitário (base = 1,00) na Tabela Price para obter a proporção exata de amortização por parcela
-  const unitSchedule = buildRawPriceSchedule(1, qtdParcelas, firstDueISO, monthlyRatePercent);
+  const unitSchedule = buildRawPriceSchedule(1, dataInicioISO, qtdParcelas, firstDueISO, monthlyRatePercent);
   const startDate = parseLocalDate(dataInicioISO);
 
   let fatorIOFDiario = 0;
   for (const p of unitSchedule) {
     const dueDate = parseLocalDate(p.data_vencimento);
-    const diffDays = Math.max(0, Math.round((dueDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)));
+    const diffDays = Math.max(0, diffDaysBetween(startDate, dueDate));
     const diasTributaveis = Math.min(TETO_DIAS, diffDays);
     fatorIOFDiario += p.valor_amortizacao * ALIQUOTA_DIARIA * diasTributaveis;
   }
 
   const aliquotaTotalEfetiva = ALIQUOTA_FLAT + fatorIOFDiario;
-  // Montante Financiado = Principal / (1 - aliquotaTotalEfetiva), garantindo que o IOF incida sobre o total financiado
-  const montanteFinanciado = aliquotaTotalEfetiva < 0.95 ? principal / (1 - aliquotaTotalEfetiva) : principal * (1 + aliquotaTotalEfetiva);
+  const montanteFinanciado = aliquotaTotalEfetiva < 0.95
+    ? principal / (1 - aliquotaTotalEfetiva)
+    : principal * (1 + aliquotaTotalEfetiva);
   const valorIOF = Number((montanteFinanciado - principal).toFixed(2));
 
   return {
@@ -342,25 +341,38 @@ function calculateOfficialIOF(principal, dataInicioISO, qtdParcelas, firstDueISO
 }
 
 /**
- * Constrói a Tabela Price pura sobre um valor base (principal ou principal + IOF)
+ * Constrói o cronograma Tabela Price considerando a capitalização exata desde data_inicio
+ * até o 1º vencimento (ajuste de carência pro-rata die base 30 dias/mês) e períodos subsequentes.
  */
-function buildRawPriceSchedule(baseAmount, qtdParcelas, firstDueISO, monthlyRatePercent) {
+function buildRawPriceSchedule(baseAmount, dataInicioISO, qtdParcelas, firstDueISO, monthlyRatePercent) {
   const i = monthlyRatePercent / 100;
   const dates = generateInstallmentDates(firstDueISO, qtdParcelas);
+  const startDate = parseLocalDate(dataInicioISO || firstDueISO);
+  const firstDueDate = parseLocalDate(dates[0]);
+
+  // Dias corridos entre contratação e 1º vencimento (padrão bancário: 30 dias = 1 período mensal)
+  const daysToFirst = Math.max(0, diffDaysBetween(startDate, firstDueDate));
+  const gracePeriods = daysToFirst / 30;
 
   let pmt = 0;
   if (i === 0) {
     pmt = baseAmount / qtdParcelas;
   } else {
-    const fator = Math.pow(1 + i, qtdParcelas);
-    pmt = baseAmount * ((i * fator) / (fator - 1));
+    // Equivalência financeira exata a partir da data_inicio:
+    // VP(0) = PMT * sum_{k=1..n} (1 + i)^(-(gracePeriods + k - 1))
+    let sumDiscountFactors = 0;
+    for (let k = 1; k <= qtdParcelas; k++) {
+      sumDiscountFactors += Math.pow(1 + i, -(gracePeriods + (k - 1)));
+    }
+    pmt = baseAmount / sumDiscountFactors;
   }
 
   let saldoDevedor = baseAmount;
   const parcelas = [];
 
   for (let n = 1; n <= qtdParcelas; n++) {
-    const juros = saldoDevedor * i;
+    const periodExponent = n === 1 ? gracePeriods : 1;
+    const juros = saldoDevedor * (Math.pow(1 + i, periodExponent) - 1);
     let amortizacao = pmt - juros;
     let valorParcela = pmt;
 
@@ -400,35 +412,41 @@ function calculatePriceSchedule(principal, dataInicioISO, qtdParcelas, firstDueI
     baseFinanciada = iofCalc.montanteFinanciado;
   }
 
-  const parcelas = buildRawPriceSchedule(baseFinanciada, qtdParcelas, firstDueISO, monthlyRatePercent);
+  const parcelas = buildRawPriceSchedule(baseFinanciada, dataInicioISO, qtdParcelas, firstDueISO, monthlyRatePercent);
   return { parcelas, valorIOF, baseFinanciada };
 }
 
 /**
- * Calcula os indicadores dinâmicos de uma operação existente
+ * Calcula os indicadores dinâmicos de uma operação existente:
+ * - Saldo Devedor Atual (Liquidação Antecipada na data de hoje):
+ *   Evolui o saldo devedor desde a DATA INICIAL da operação até HOJE (pro-rata die),
+ *   abatendo as parcelas já pagas nas suas datas efetivas de pagamento/vencimento e
+ *   incorporando eventuais ajustes manuais feitos nas parcelas.
+ *   Dessa forma, antes do 1º vencimento, o saldo devedor reflete o Principal (+ IOF)
+ *   acrescido dos juros corridos desde a data inicial até hoje (nunca menor que o principal).
+ * - Saldo Devedor Final: soma nominal das parcelas em aberto caso sejam pagas nos vencimentos.
  */
 function computeOperationMetrics(op, parcelas) {
   const today = new Date();
   today.setHours(12, 0, 0, 0);
 
+  const startDate = parseLocalDate(op.data_inicio);
   const effectiveRatePercent = getEffectiveMonthlyRatePercent(op.tipo_taxa, op.taxa_mensal);
   const iMensal = effectiveRatePercent / 100;
 
+  const sorted = [...parcelas].sort((a, b) => a.numero_parcela - b.numero_parcela);
+
   let pagasCount = 0;
-  let saldoDevedorAtualVP = 0;
   let saldoDevedorFinalNominal = 0;
   let proximoVencto = null;
   let hasOverdue = false;
-  let valorParcelaReferencia = parcelas.length > 0 ? Number(parcelas[0].valor_parcela) : 0;
-
-  const sorted = [...parcelas].sort((a, b) => a.numero_parcela - b.numero_parcela);
+  let valorParcelaReferencia = sorted.length > 0 ? Number(sorted[0].valor_parcela) : 0;
 
   for (const p of sorted) {
     if (p.paga) {
       pagasCount++;
       continue;
     }
-
     const valorNominal = Number(p.valor_parcela || 0);
     saldoDevedorFinalNominal += valorNominal;
 
@@ -437,19 +455,8 @@ function computeOperationMetrics(op, parcelas) {
       proximoVencto = p.data_vencimento;
       valorParcelaReferencia = valorNominal;
     }
-
-    const diffMs = venctoDate.getTime() - today.getTime();
-    const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
-
-    if (diffDays < 0) {
+    if (diffDaysBetween(today, venctoDate) < 0) {
       hasOverdue = true;
-      saldoDevedorAtualVP += valorNominal;
-    } else if (diffDays === 0 || iMensal === 0) {
-      saldoDevedorAtualVP += valorNominal;
-    } else {
-      const mesesRestantes = diffDays / 30;
-      const vp = valorNominal / Math.pow(1 + iMensal, mesesRestantes);
-      saldoDevedorAtualVP += vp;
     }
   }
 
@@ -460,13 +467,84 @@ function computeOperationMetrics(op, parcelas) {
     status = "Em Atraso";
   }
 
+  // Se todas as parcelas estão pagas, saldo devedor atual é zero
+  if (status === "Quitada") {
+    return {
+      status,
+      pagasCount,
+      totalParcelas: sorted.length,
+      proximoVencto: null,
+      valorParcelaReferencia,
+      saldoDevedorAtual: 0,
+      saldoDevedorFinal: 0,
+      effectiveRatePercent
+    };
+  }
+
+  // Evolução da curva de saldo devedor desde a Data Inicial até Hoje:
+  // Parte do Principal + IOF na data_inicio e capitaliza juros pro-rata die (base 30 dias/mês)
+  const baseFinanciada = Number(op.valor_principal || 0) + (op.cobrar_iof ? Number(op.valor_iof || 0) : 0);
+
+  let saldoCurva = baseFinanciada;
+  let dataCursor = startDate;
+
+  // Abate todas as parcelas já pagas em ordem cronológica de pagamento/vencimento
+  const pagasOrdenadas = sorted
+    .filter(p => p.paga)
+    .map(p => ({
+      dataEvento: parseLocalDate(p.data_pagamento || p.data_vencimento),
+      valorAbatido: Number(p.valor_pago != null ? p.valor_pago : p.valor_parcela)
+    }))
+    .sort((a, b) => a.dataEvento.getTime() - b.dataEvento.getTime());
+
+  for (const pg of pagasOrdenadas) {
+    const diasTrecho = Math.max(0, diffDaysBetween(dataCursor, pg.dataEvento));
+    if (diasTrecho > 0 && iMensal > 0) {
+      saldoCurva *= Math.pow(1 + iMensal, diasTrecho / 30);
+    }
+    saldoCurva = Math.max(0, saldoCurva - pg.valorAbatido);
+    if (pg.dataEvento.getTime() > dataCursor.getTime()) {
+      dataCursor = pg.dataEvento;
+    }
+  }
+
+  // Capitaliza juros corridos desde o último evento (data_inicio ou último pagamento) até HOJE
+  const diasAteHoje = Math.max(0, diffDaysBetween(dataCursor, today));
+  if (diasAteHoje > 0 && iMensal > 0) {
+    saldoCurva *= Math.pow(1 + iMensal, diasAteHoje / 30);
+  }
+
+  // Caso alguma parcela em aberto tenha sido editada manualmente para valor diferente da curva original,
+  // ajusta pela equivalência a valor presente das parcelas em aberto garantindo piso mínimo consistente
+  const temEdicaoManualAberta = sorted.some(p => !p.paga && p.editada_manualmente);
+  if (temEdicaoManualAberta) {
+    let vpManual = 0;
+    for (const p of sorted) {
+      if (p.paga) continue;
+      const valorNominal = Number(p.valor_parcela || 0);
+      const venctoDate = parseLocalDate(p.data_vencimento);
+      const diffDays = diffDaysBetween(today, venctoDate);
+      if (diffDays <= 0 || iMensal === 0) {
+        vpManual += valorNominal;
+      } else {
+        vpManual += valorNominal / Math.pow(1 + iMensal, diffDays / 30);
+      }
+    }
+    saldoCurva = vpManual;
+  }
+
+  // Garante que o saldo para liquidação antecipada nunca supere o fluxo nominal total em aberto
+  const saldoDevedorAtualFinal = iMensal > 0
+    ? Math.min(saldoCurva, saldoDevedorFinalNominal)
+    : saldoDevedorFinalNominal;
+
   return {
     status,
     pagasCount,
     totalParcelas: sorted.length,
     proximoVencto,
     valorParcelaReferencia,
-    saldoDevedorAtual: Number(saldoDevedorAtualVP.toFixed(2)),
+    saldoDevedorAtual: Number(saldoDevedorAtualFinal.toFixed(2)),
     saldoDevedorFinal: Number(saldoDevedorFinalNominal.toFixed(2)),
     effectiveRatePercent
   };
@@ -864,7 +942,6 @@ document.getElementById("btn-open-new-op").addEventListener("click", () => {
   modalNewOp.classList.remove("hidden");
 });
 
-// Recalcula automaticamente +30 dias úteis sempre que a data da operação mudar
 inputDataInicio.addEventListener("input", () => {
   const iso = brDateToISO(inputDataInicio.value);
   if (iso) {
