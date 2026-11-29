@@ -1275,19 +1275,22 @@ function openOperationDetails(opId) {
 }
 
 // ============================================================================
-// GERADOR DE EXTRATO EXECUTIVO EM PDF DA OPERAÇÃO SELECIONADA
+// GERADOR DE EXTRATO EXECUTIVO EM PDF (JANELA DEDICADA + FALLBACK IMPRESSÃO)
 // ============================================================================
 
-document.getElementById("btn-export-pdf").addEventListener("click", () => {
+function generateOperationPDF() {
   const op = state.operations.find(o => o.id === state.currentOpId);
-  if (!op) return;
+  if (!op) {
+    showToast("Nenhuma operação selecionada para gerar PDF.");
+    return;
+  }
 
   const m = op.metrics;
-  const printArea = document.getElementById("print-report-area");
   const sorted = [...op.parcelas].sort((a, b) => a.numero_parcela - b.numero_parcela);
 
   const now = new Date();
   const dataEmissao = `${formatDateBR(toISODate(now))} às ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  const safeFileName = (op.nome_operacao.replace(/[^a-zA-Z0-9À-ÿ _-]/g, "").trim() || "Operacao").replace(/\s+/g, "_");
 
   let sumNominalAbertas = 0;
   let sumValorPago = 0;
@@ -1305,12 +1308,13 @@ document.getElementById("btn-export-pdf").addEventListener("click", () => {
     }
 
     const statusText = p.paga ? "Paga" : isOverdue ? "Vencida" : "Em Aberto";
+    const statusColor = p.paga ? "#065f46" : isOverdue ? "#dc2626" : "#1e40af";
     let todayText = "Quitada";
     if (!p.paga && todayInfo) {
       if (todayInfo.delta < -0.005) {
-        todayText = `${formatCurrency(todayInfo.valorHoje)} (Desc: -${formatCurrency(Math.abs(todayInfo.delta))})`;
+        todayText = `${formatCurrency(todayInfo.valorHoje)} <br><small style="color:#059669;">(Desc: -${formatCurrency(Math.abs(todayInfo.delta))})</small>`;
       } else if (todayInfo.delta > 0.005) {
-        todayText = `${formatCurrency(todayInfo.valorHoje)} (Juros: +${formatCurrency(todayInfo.delta)})`;
+        todayText = `${formatCurrency(todayInfo.valorHoje)} <br><small style="color:#dc2626;">(Juros ${todayInfo.daysDiff}d: +${formatCurrency(todayInfo.delta)})</small>`;
       } else {
         todayText = formatCurrency(todayInfo.valorHoje);
       }
@@ -1323,94 +1327,182 @@ document.getElementById("btn-export-pdf").addEventListener("click", () => {
         <td style="text-align:right;">${formatCurrency(p.valor_parcela)}</td>
         <td style="text-align:right;">${p.valor_pago != null ? formatCurrency(p.valor_pago) : "-"}</td>
         <td>${p.data_pagamento ? formatDateBR(p.data_pagamento) : "-"}</td>
-        <td style="text-align:center;">${statusText}</td>
+        <td style="text-align:center;color:${statusColor};font-weight:600;">${statusText}</td>
         <td style="text-align:right;"><strong>${todayText}</strong></td>
       </tr>
     `;
   }).join("");
 
   const iofInfo = op.cobrar_iof && Number(op.valor_iof) > 0
-    ? ` | IOF Oficial Cobrado: ${formatCurrency(op.valor_iof)}`
+    ? ` | IOF Oficial Cobrado (Financiado): ${formatCurrency(op.valor_iof)}`
     : " | Sem cobrança de IOF";
 
   const obsTexto = op.tipo_taxa !== "PREFIXADO"
     ? `Operação pós-fixada (${formatIndexerLabel(op)}): valores futuros e liquidação antecipada calculados com base nos fechamentos e projeções oficiais do Banco Central (${state.indices.fonte}).${iofInfo}`
     : `Operação pré-fixada (${formatIndexerLabel(op)}): valores contratuais fixos e desconto a valor presente pela taxa efetiva contratada.${iofInfo}`;
 
-  printArea.innerHTML = `
-    <div class="pdf-header">
-      <div>
-        <div class="pdf-brand">BOONUS CRÉDITO</div>
-        <h1>Extrato de Operação: ${escapeHTML(op.nome_operacao)}</h1>
+  const reportHtml = `
+    <!DOCTYPE html>
+    <html lang="pt-BR">
+    <head>
+      <meta charset="UTF-8" />
+      <title>Boonus_Credito_${safeFileName}</title>
+      <style>
+        * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
+        body { margin: 18px; color: #111827; background: #ffffff; }
+        .no-print-bar {
+          background: #f1f5f9; border: 1px solid #cbd5e1; padding: 10px 14px;
+          border-radius: 8px; margin-bottom: 16px; display: flex;
+          justify-content: space-between; align-items: center;
+        }
+        .btn-print {
+          background: #0b192c; color: #ffffff; border: none; padding: 8px 16px;
+          border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px;
+        }
+        .header {
+          display: flex; justify-content: space-between; align-items: center;
+          background: #0b192c; color: #ffffff; padding: 16px 20px;
+          border-radius: 8px; border-bottom: 3px solid #d4af37; margin-bottom: 14px;
+          -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        }
+        .badge {
+          display: inline-block; color: #d4af37; font-weight: bold; font-size: 11px;
+          letter-spacing: 1.5px; border: 1px solid #d4af37; padding: 2px 8px;
+          border-radius: 4px; margin-bottom: 6px;
+        }
+        .header h1 { font-size: 18px; margin: 0; }
+        .meta { text-align: right; font-size: 12px; color: #e2e8f0; line-height: 1.5; }
+        .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+        .kpi {
+          border: 1px solid #cbd5e1; background: #f8fafc; padding: 10px 12px; border-radius: 6px;
+          -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        }
+        .kpi span { display: block; font-size: 10px; text-transform: uppercase; color: #4b5563; margin-bottom: 3px; }
+        .kpi strong { font-size: 13px; color: #0b192c; }
+        .note {
+          background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a;
+          padding: 9px 12px; border-radius: 6px; font-size: 11px; margin-bottom: 14px; line-height: 1.4;
+          -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        }
+        table { width: 100%; border-collapse: collapse; font-size: 11px; }
+        th {
+          background: #0b192c; color: #ffffff; padding: 8px; text-align: left;
+          -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        }
+        td { padding: 6px 8px; border-bottom: 1px solid #e5e7eb; }
+        tr:nth-child(even) td { background: #f9fafb; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        tfoot td {
+          background: #f1f5f9; border-top: 2px solid #0b192c; font-weight: bold; padding: 8px;
+          -webkit-print-color-adjust: exact; print-color-adjust: exact;
+        }
+        .footer {
+          margin-top: 16px; font-size: 10px; color: #6b7280; text-align: center;
+          border-top: 1px solid #e5e7eb; padding-top: 8px;
+        }
+        @media print {
+          .no-print-bar { display: none !important; }
+          body { margin: 0; }
+        }
+      </style>
+    </head>
+    <body>
+      <div class="no-print-bar">
+        <span>Extrato pronto. Se a janela de impressão não abrir automaticamente, clique ao lado:</span>
+        <button class="btn-print" onclick="window.print()">Salvar como PDF / Imprimir</button>
       </div>
-      <div class="pdf-meta">
-        <div><strong>Data Início:</strong> ${formatDateBR(op.data_inicio)}</div>
-        <div><strong>Indexador:</strong> ${formatIndexerLabel(op)}</div>
-        <div><strong>Emissão:</strong> ${dataEmissao}</div>
-      </div>
-    </div>
 
-    <div class="pdf-kpis">
-      <div class="pdf-kpi-box">
-        <span>Principal Liberado</span>
-        <strong>${formatCurrency(op.valor_principal)}</strong>
+      <div class="header">
+        <div>
+          <div class="badge">BOONUS CRÉDITO</div>
+          <h1>Extrato de Operação: ${escapeHTML(op.nome_operacao)}</h1>
+        </div>
+        <div class="meta">
+          <div><strong>Data Início:</strong> ${formatDateBR(op.data_inicio)}</div>
+          <div><strong>Indexador:</strong> ${formatIndexerLabel(op)}</div>
+          <div><strong>Emissão:</strong> ${dataEmissao}</div>
+        </div>
       </div>
-      <div class="pdf-kpi-box">
-        <span>Parcelas Pagas / Total</span>
-        <strong>${m.pagasCount} / ${m.totalParcelas} (${m.status})</strong>
-      </div>
-      <div class="pdf-kpi-box">
-        <span>Saldo Devedor Atual (Antecipação)</span>
-        <strong>${formatCurrency(m.saldoDevedorAtual)}</strong>
-      </div>
-      <div class="pdf-kpi-box">
-        <span>Saldo Devedor Final (Normal)</span>
-        <strong>${formatCurrency(m.saldoDevedorFinal)}</strong>
-      </div>
-    </div>
 
-    <div class="pdf-note">${obsTexto}</div>
+      <div class="kpis">
+        <div class="kpi">
+          <span>Principal Liberado</span>
+          <strong>${formatCurrency(op.valor_principal)}</strong>
+        </div>
+        <div class="kpi">
+          <span>Parcelas Pagas / Total</span>
+          <strong>${m.pagasCount} / ${m.totalParcelas} (${m.status})</strong>
+        </div>
+        <div class="kpi">
+          <span>Saldo Devedor Atual (Antecipação)</span>
+          <strong style="color:#a17f1a;">${formatCurrency(m.saldoDevedorAtual)}</strong>
+        </div>
+        <div class="kpi">
+          <span>Saldo Devedor Final (Normal)</span>
+          <strong>${formatCurrency(m.saldoDevedorFinal)}</strong>
+        </div>
+      </div>
 
-    <table class="pdf-table">
-      <thead>
-        <tr>
-          <th style="text-align:center;">Nº</th>
-          <th>Vencimento</th>
-          <th style="text-align:right;">Valor Parcela</th>
-          <th style="text-align:right;">Valor Pago</th>
-          <th>Data Pgto</th>
-          <th style="text-align:center;">Status</th>
-          <th style="text-align:right;">Valor p/ Pgto Hoje</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${rowsHtml}
-      </tbody>
-      <tfoot>
-        <tr>
-          <td colspan="2">Total Pendente / Pago</td>
-          <td style="text-align:right;">${formatCurrency(sumNominalAbertas)}</td>
-          <td style="text-align:right;">${formatCurrency(sumValorPago)}</td>
-          <td colspan="2"></td>
-          <td style="text-align:right;">${formatCurrency(sumValorHoje)}</td>
-        </tr>
-      </tfoot>
-    </table>
+      <div class="note">${obsTexto}</div>
 
-    <div class="pdf-footer">
-      Documento gerado eletronicamente pela plataforma Boonus Crédito (boonus.app.br/credito) em ${dataEmissao}.
-    </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="text-align:center;">Nº</th>
+            <th>Vencimento</th>
+            <th style="text-align:right;">Valor Parcela</th>
+            <th style="text-align:right;">Valor Pago</th>
+            <th>Data Pgto</th>
+            <th style="text-align:center;">Status</th>
+            <th style="text-align:right;">Valor p/ Pgto Hoje</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+        <tfoot>
+          <tr>
+            <td colspan="2">Total Pendente / Pago</td>
+            <td style="text-align:right;">${formatCurrency(sumNominalAbertas)}</td>
+            <td style="text-align:right;">${formatCurrency(sumValorPago)}</td>
+            <td colspan="2"></td>
+            <td style="text-align:right;color:#a17f1a;">${formatCurrency(sumValorHoje)}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <div class="footer">
+        Documento gerado eletronicamente pela plataforma Boonus Crédito (boonus.app.br/credito) em ${dataEmissao}.
+      </div>
+
+      <script>
+        window.onload = function() {
+          setTimeout(function() { window.print(); }, 250);
+        };
+      </script>
+    </body>
+    </html>
   `;
 
-  const originalTitle = document.title;
-  const safeFileName = op.nome_operacao.replace(/[^a-zA-Z0-9À-ÿ _-]/g, "").trim() || "Operacao";
-  document.title = `Boonus_Credito_${safeFileName}`;
+  const printWin = window.open("", "_blank");
+  if (printWin) {
+    printWin.document.open();
+    printWin.document.write(reportHtml);
+    printWin.document.close();
+  } else {
+    // Fallback caso o navegador bloqueie pop-ups
+    showToast("Pop-up bloqueado pelo navegador. Autorize pop-ups para gerar o PDF ou use Ctrl+P.");
+    const printArea = document.getElementById("print-report-area");
+    printArea.innerHTML = reportHtml;
+    window.print();
+  }
+}
 
-  window.print();
-
-  setTimeout(() => {
-    document.title = originalTitle;
-  }, 500);
+// Vincula o evento tanto diretamente quanto por delegação global para nunca falhar
+document.addEventListener("click", (e) => {
+  const pdfBtn = e.target.closest("#btn-export-pdf");
+  if (pdfBtn) {
+    e.preventDefault();
+    e.stopPropagation();
+    generateOperationPDF();
+  }
 });
 
 // ============================================================================
