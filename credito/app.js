@@ -1,6 +1,6 @@
 /**
- * BOONUS CRÉDITO - MOTOR FINANCEIRO, INTEGRAÇÃO BCB E SUPABASE
- * Arquitetura: Vanilla JS | Tabela Price | Marcação a Valor Presente | RLS CRED_
+ * BOONUS CRÉDITO - MOTOR FINANCEIRO, IOF OFICIAL BANCÁRIO, INTEGRAÇÃO BCB E SUPABASE
+ * Arquitetura: Vanilla JS | Tabela Price | IOF Decreto 6.306/2007 | Marcação a Valor Presente | RLS CRED_
  */
 
 const SUPABASE_URL = "https://vlnzhrhzzhbzdvhmsuap.supabase.co";
@@ -29,7 +29,7 @@ const state = {
 };
 
 // ============================================================================
-// 1. UTILITÁRIOS DE FORMATAÇÃO E DATAS (COM FERIADOS NACIONAIS ANBIMA)
+// 1. UTILITÁRIOS DE FORMATAÇÃO E DATAS (PADRÃO BR dd/mm/aaaa + FERIADOS ANBIMA)
 // ============================================================================
 
 const BRL = new Intl.NumberFormat("pt-BR", {
@@ -66,6 +66,49 @@ function parseLocalDate(isoStr) {
   return new Date(y, m - 1, d, 12, 0, 0);
 }
 
+// Converte string digitada no padrão brasileiro dd/mm/aaaa para ISO YYYY-MM-DD (retorna null se inválida)
+function brDateToISO(brStr) {
+  if (!brStr) return null;
+  const clean = brStr.trim();
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(clean);
+  if (!match) return null;
+
+  const day = parseInt(match[1], 10);
+  const month = parseInt(match[2], 10);
+  const year = parseInt(match[3], 10);
+
+  if (year < 1900 || year > 2200 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+
+  const testDate = new Date(year, month - 1, day, 12, 0, 0);
+  if (
+    testDate.getFullYear() !== year ||
+    testDate.getMonth() !== month - 1 ||
+    testDate.getDate() !== day
+  ) {
+    return null;
+  }
+
+  return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+// Aplica máscara automática dd/mm/aaaa enquanto o usuário digita
+function maskDateBRInput(inputEl) {
+  let digits = inputEl.value.replace(/\D/g, "").slice(0, 8);
+  if (digits.length >= 5) {
+    inputEl.value = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+  } else if (digits.length >= 3) {
+    inputEl.value = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  } else {
+    inputEl.value = digits;
+  }
+}
+
+document.querySelectorAll(".date-br-input").forEach(el => {
+  el.addEventListener("input", () => maskDateBRInput(el));
+});
+
 // Cálculo algorítmico da Páscoa (Meeus/Jones/Butcher) para feriados bancários móveis
 function getEasterDate(year) {
   const a = year % 19;
@@ -95,7 +138,6 @@ function isNationalBankHoliday(dateObj) {
   const year = dateObj.getFullYear();
   const iso = toISODate(dateObj);
 
-  // Feriados Nacionais Fixos (Brasil / ANBIMA)
   const fixed = [
     `${year}-01-01`, // Confraternização Universal
     `${year}-04-21`, // Tiradentes
@@ -109,7 +151,6 @@ function isNationalBankHoliday(dateObj) {
   ];
   if (fixed.includes(iso)) return true;
 
-  // Feriados Móveis (Carnaval Segunda/Terça, Sexta-Feira Santa, Corpus Christi)
   const easter = getEasterDate(year);
   const mobile = [
     toISODate(addDays(easter, -48)), // Segunda de Carnaval
@@ -134,11 +175,11 @@ function nextBusinessDay(dateObj) {
   return current;
 }
 
-// Sugere +30 dias a partir da data da operação e ajusta para o próximo dia útil
-function suggestFirstPaymentDate(operationDateISO) {
+// Sugere +30 dias a partir da data da operação e ajusta para o próximo dia útil (retorna dd/mm/aaaa)
+function suggestFirstPaymentDateBR(operationDateISO) {
   const base = parseLocalDate(operationDateISO);
   const plus30 = addDays(base, 30);
-  return toISODate(nextBusinessDay(plus30));
+  return formatDateBR(toISODate(nextBusinessDay(plus30)));
 }
 
 // Gera vencimentos mensais ajustados para dia útil subsequente
@@ -174,7 +215,6 @@ function showToast(msg) {
 async function fetchOfficialBCBIndices() {
   const tickerEl = document.getElementById("indices-ticker");
   try {
-    // Série 432: Meta Selic a.a. | Série 433: IPCA mensal % | Série 12: CDI diário %
     const [resSelic, resCdi, resIpca] = await Promise.all([
       fetch("https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados/ultimos/1?formato=json"),
       fetch("https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados/ultimos/1?formato=json"),
@@ -194,7 +234,6 @@ async function fetchOfficialBCBIndices() {
       const cdiData = await resCdi.json();
       const cdiDia = parseFloat(cdiData[0].valor);
       if (!isNaN(cdiDia)) {
-        // Capitalização base 252 dias úteis -> equivalente mensal (21 du) e anual (252 du)
         const cdiAA = (Math.pow(1 + cdiDia / 100, 252) - 1) * 100;
         const cdiAM = (Math.pow(1 + cdiDia / 100, 21) - 1) * 100;
         state.indices.cdiAnual = cdiAA;
@@ -204,7 +243,6 @@ async function fetchOfficialBCBIndices() {
 
     if (resIpca.ok) {
       const ipcaData = await resIpca.json();
-      // Acumulado últimos 12 meses oficial
       let fator12m = 1;
       ipcaData.forEach(item => {
         fator12m *= (1 + parseFloat(item.valor) / 100);
@@ -214,7 +252,6 @@ async function fetchOfficialBCBIndices() {
       state.indices.ipcaMensal = (Math.pow(fator12m, 1 / 12) - 1) * 100;
     }
 
-    // Tenta buscar expectativa Focus mais recente para IPCA e Selic (API Olinda BCB)
     try {
       const year = new Date().getFullYear();
       const focusUrl = `https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais?$filter=Indicador%20eq%20'IPCA'%20and%20DataReferencia%20eq%20'${year}'&$top=1&$orderby=Data%20desc&$format=json`;
@@ -247,13 +284,9 @@ async function fetchOfficialBCBIndices() {
 }
 
 // ============================================================================
-// 3. MOTOR MATEMÁTICO FINANCEIRO (TABELA PRICE + VALOR PRESENTE BANCÁRIO)
+// 3. MOTOR MATEMÁTICO FINANCEIRO (TABELA PRICE + IOF OFICIAL + VALOR PRESENTE)
 // ============================================================================
 
-/**
- * Calcula a taxa efetiva mensal composta (%) conforme o indexador escolhido.
- * Para CDI+ e IPCA+, combina o índice mensal oficial/projetado com o spread mensal digitado.
- */
 function getEffectiveMonthlyRatePercent(tipoTaxa, taxaMensalDigitada) {
   const spread = Number(taxaMensalDigitada || 0) / 100;
   let indexMonthly = 0;
@@ -269,27 +302,61 @@ function getEffectiveMonthlyRatePercent(tipoTaxa, taxaMensalDigitada) {
     indexMonthly = state.indices.ipcaMensal / 100;
   }
 
-  // Composição exponencial mensal: (1 + i_indice) * (1 + i_spread) - 1
-  const effective = ((1 + indexMonthly) * (1 + spread) - 1) * 100;
-  return effective;
+  return ((1 + indexMonthly) * (1 + spread) - 1) * 100;
 }
 
 /**
- * Gera o cronograma completo pela Tabela Price
+ * Calcula o IOF oficial bancário (Decreto nº 6.306/2007 - Crédito Pessoa Física):
+ * - Alíquota adicional (flat): 0,38% sobre o valor principal
+ * - Alíquota diária: 0,0082% ao dia sobre cada parcela de amortização do principal,
+ *   limitado ao teto de 365 dias corridos entre a data da operação e o vencimento da parcela.
+ * - Como o IOF é financiado (incorporado ao saldo devedor), resolve-se o fator exato de IOF
+ *   para que o Principal Liberado permaneça líquido na mão do tomador.
  */
-function calculatePriceSchedule(principal, qtdParcelas, firstDueISO, monthlyRatePercent) {
+function calculateOfficialIOF(principal, dataInicioISO, qtdParcelas, firstDueISO, monthlyRatePercent) {
+  const ALIQUOTA_FLAT = 0.0038;   // 0,38%
+  const ALIQUOTA_DIARIA = 0.000082; // 0,0082% ao dia
+  const TETO_DIAS = 365;
+
+  // Gera cronograma unitário (base = 1,00) na Tabela Price para obter a proporção exata de amortização por parcela
+  const unitSchedule = buildRawPriceSchedule(1, qtdParcelas, firstDueISO, monthlyRatePercent);
+  const startDate = parseLocalDate(dataInicioISO);
+
+  let fatorIOFDiario = 0;
+  for (const p of unitSchedule) {
+    const dueDate = parseLocalDate(p.data_vencimento);
+    const diffDays = Math.max(0, Math.round((dueDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)));
+    const diasTributaveis = Math.min(TETO_DIAS, diffDays);
+    fatorIOFDiario += p.valor_amortizacao * ALIQUOTA_DIARIA * diasTributaveis;
+  }
+
+  const aliquotaTotalEfetiva = ALIQUOTA_FLAT + fatorIOFDiario;
+  // Montante Financiado = Principal / (1 - aliquotaTotalEfetiva), garantindo que o IOF incida sobre o total financiado
+  const montanteFinanciado = aliquotaTotalEfetiva < 0.95 ? principal / (1 - aliquotaTotalEfetiva) : principal * (1 + aliquotaTotalEfetiva);
+  const valorIOF = Number((montanteFinanciado - principal).toFixed(2));
+
+  return {
+    valorIOF,
+    montanteFinanciado: Number((principal + valorIOF).toFixed(2))
+  };
+}
+
+/**
+ * Constrói a Tabela Price pura sobre um valor base (principal ou principal + IOF)
+ */
+function buildRawPriceSchedule(baseAmount, qtdParcelas, firstDueISO, monthlyRatePercent) {
   const i = monthlyRatePercent / 100;
   const dates = generateInstallmentDates(firstDueISO, qtdParcelas);
 
   let pmt = 0;
   if (i === 0) {
-    pmt = principal / qtdParcelas;
+    pmt = baseAmount / qtdParcelas;
   } else {
     const fator = Math.pow(1 + i, qtdParcelas);
-    pmt = principal * ((i * fator) / (fator - 1));
+    pmt = baseAmount * ((i * fator) / (fator - 1));
   }
 
-  let saldoDevedor = principal;
+  let saldoDevedor = baseAmount;
   const parcelas = [];
 
   for (let n = 1; n <= qtdParcelas; n++) {
@@ -297,7 +364,6 @@ function calculatePriceSchedule(principal, qtdParcelas, firstDueISO, monthlyRate
     let amortizacao = pmt - juros;
     let valorParcela = pmt;
 
-    // Ajuste de centavos na última parcela para zerar o saldo
     if (n === qtdParcelas) {
       amortizacao = saldoDevedor;
       valorParcela = amortizacao + juros;
@@ -322,11 +388,24 @@ function calculatePriceSchedule(principal, qtdParcelas, firstDueISO, monthlyRate
 }
 
 /**
- * Calcula os indicadores dinâmicos de uma operação existente:
- * - Saldo Devedor Atual: traz todas as parcelas EM ABERTO a Valor Presente na data de HOJE
- *   descontando os juros futuros proporcionalmente aos dias (pro-rata die base 30 dias/mês),
- *   exatamente como a liquidação antecipada bancária.
- * - Saldo Devedor Final: soma nominal das parcelas em aberto caso sejam pagas nos vencimentos.
+ * Gera o cronograma completo considerando a opção de cobrança de IOF oficial
+ */
+function calculatePriceSchedule(principal, dataInicioISO, qtdParcelas, firstDueISO, monthlyRatePercent, cobrarIOF = false) {
+  let valorIOF = 0;
+  let baseFinanciada = principal;
+
+  if (cobrarIOF && principal > 0) {
+    const iofCalc = calculateOfficialIOF(principal, dataInicioISO, qtdParcelas, firstDueISO, monthlyRatePercent);
+    valorIOF = iofCalc.valorIOF;
+    baseFinanciada = iofCalc.montanteFinanciado;
+  }
+
+  const parcelas = buildRawPriceSchedule(baseFinanciada, qtdParcelas, firstDueISO, monthlyRatePercent);
+  return { parcelas, valorIOF, baseFinanciada };
+}
+
+/**
+ * Calcula os indicadores dinâmicos de uma operação existente
  */
 function computeOperationMetrics(op, parcelas) {
   const today = new Date();
@@ -342,7 +421,6 @@ function computeOperationMetrics(op, parcelas) {
   let hasOverdue = false;
   let valorParcelaReferencia = parcelas.length > 0 ? Number(parcelas[0].valor_parcela) : 0;
 
-  // Ordena parcelas por número
   const sorted = [...parcelas].sort((a, b) => a.numero_parcela - b.numero_parcela);
 
   for (const p of sorted) {
@@ -360,18 +438,15 @@ function computeOperationMetrics(op, parcelas) {
       valorParcelaReferencia = valorNominal;
     }
 
-    // Diferença em dias entre o vencimento futuro e hoje
     const diffMs = venctoDate.getTime() - today.getTime();
     const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
 
     if (diffDays < 0) {
       hasOverdue = true;
-      // Parcela vencida: não há desconto de antecipação (mantém valor nominal; sem multa automática salvo edição)
       saldoDevedorAtualVP += valorNominal;
     } else if (diffDays === 0 || iMensal === 0) {
       saldoDevedorAtualVP += valorNominal;
     } else {
-      // Desconto a valor presente: VP = VF / (1 + i_mensal)^(dias / 30)
       const mesesRestantes = diffDays / 30;
       const vp = valorNominal / Math.pow(1 + iMensal, mesesRestantes);
       saldoDevedorAtualVP += vp;
@@ -416,7 +491,6 @@ function clearAuthAlerts() {
   });
 }
 
-// Alternância de abas Login / Primeiro Acesso
 document.querySelectorAll(".tab-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     clearAuthAlerts();
@@ -430,7 +504,6 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
   });
 });
 
-// Mostrar / ocultar senha
 document.querySelectorAll(".toggle-pass").forEach(btn => {
   btn.addEventListener("click", () => {
     const input = document.getElementById(btn.dataset.target);
@@ -438,7 +511,6 @@ document.querySelectorAll(".toggle-pass").forEach(btn => {
   });
 });
 
-// Cadastro (Primeiro Acesso)
 document.getElementById("form-signup").addEventListener("submit", async (e) => {
   e.preventDefault();
   clearAuthAlerts();
@@ -486,7 +558,6 @@ document.getElementById("form-signup").addEventListener("submit", async (e) => {
   }
 });
 
-// Login com controle rigoroso de 3 tentativas e disparo automático de e-mail de desbloqueio
 document.getElementById("form-login").addEventListener("submit", async (e) => {
   e.preventDefault();
   clearAuthAlerts();
@@ -499,7 +570,6 @@ document.getElementById("form-login").addEventListener("submit", async (e) => {
   btn.textContent = "Verificando...";
 
   try {
-    // 1. Verifica no banco se o e-mail já está bloqueado
     const { data: statusData } = await supabaseClient.rpc("cred_verificar_bloqueio", {
       p_email: email
     });
@@ -514,20 +584,17 @@ document.getElementById("form-login").addEventListener("submit", async (e) => {
       return;
     }
 
-    // 2. Tenta autenticar no Supabase Auth
     const { data, error } = await supabaseClient.auth.signInWithPassword({
       email,
       password
     });
 
     if (error) {
-      // Registra falha no banco
       const { data: failInfo } = await supabaseClient.rpc("cred_registrar_falha_login", {
         p_email: email
       });
 
       if (failInfo && failInfo.bloqueado) {
-        // Dispara e-mail oficial de redefinição e desbloqueio
         await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo: REDIRECT_URL });
         setAuthAlert(
           "login-alert",
@@ -545,7 +612,6 @@ document.getElementById("form-login").addEventListener("submit", async (e) => {
       return;
     }
 
-    // 3. Login bem-sucedido: zera contador de falhas
     await supabaseClient.rpc("cred_resetar_bloqueio", { p_email: email });
     showToast("Bem-vindo ao Boonus Crédito!");
   } catch (err) {
@@ -556,7 +622,6 @@ document.getElementById("form-login").addEventListener("submit", async (e) => {
   }
 });
 
-// Botão manual "Esqueci minha senha / Desbloquear acesso"
 document.getElementById("btn-forgot-password").addEventListener("click", async () => {
   clearAuthAlerts();
   const email = document.getElementById("login-email").value.trim().toLowerCase();
@@ -580,7 +645,6 @@ document.getElementById("btn-forgot-password").addEventListener("click", async (
   }
 });
 
-// Salvar Nova Senha após clicar no link enviado ao e-mail
 document.getElementById("form-reset-password").addEventListener("submit", async (e) => {
   e.preventDefault();
   clearAuthAlerts();
@@ -620,7 +684,6 @@ document.getElementById("form-reset-password").addEventListener("submit", async 
   }
 });
 
-// Logout
 document.getElementById("btn-logout").addEventListener("click", async () => {
   await supabaseClient.auth.signOut();
   state.user = null;
@@ -686,19 +749,20 @@ async function loadOperations() {
 
 function formatIndexerLabel(op) {
   const taxa = Number(op.taxa_mensal || 0);
+  const iofTag = op.cobrar_iof ? " + IOF" : "";
   if (op.tipo_taxa === "PREFIXADO") {
-    return `Pré ${taxa.toFixed(2)}% a.m.`;
+    return `Pré ${taxa.toFixed(2)}% a.m.${iofTag}`;
   }
   if (op.tipo_taxa === "CDI_MAIS") {
-    return taxa === 0 ? "100% CDI" : `CDI + ${taxa.toFixed(2)}% a.m.`;
+    return (taxa === 0 ? "100% CDI" : `CDI + ${taxa.toFixed(2)}% a.m.`) + iofTag;
   }
   if (op.tipo_taxa === "SELIC") {
-    return taxa === 0 ? "100% Selic" : `Selic + ${taxa.toFixed(2)}% a.m.`;
+    return (taxa === 0 ? "100% Selic" : `Selic + ${taxa.toFixed(2)}% a.m.`) + iofTag;
   }
   if (op.tipo_taxa === "IPCA_MAIS") {
-    return taxa === 0 ? "100% IPCA" : `IPCA + ${taxa.toFixed(2)}% a.m.`;
+    return (taxa === 0 ? "100% IPCA" : `IPCA + ${taxa.toFixed(2)}% a.m.`) + iofTag;
   }
-  return op.tipo_taxa;
+  return op.tipo_taxa + iofTag;
 }
 
 function renderOperationsTable() {
@@ -709,7 +773,6 @@ function renderOperationsTable() {
     op.nome_operacao.toLowerCase().includes(filterText)
   );
 
-  // Atualiza KPIs Globais da Carteira
   let totalPrincipal = 0;
   let totalSaldoAtual = 0;
   let totalSaldoFinal = 0;
@@ -762,7 +825,6 @@ function renderOperationsTable() {
     `;
   }).join("");
 
-  // Evento de clique na linha para abrir os detalhes
   tbody.querySelectorAll("tr.clickable-row").forEach(row => {
     row.addEventListener("click", () => openOperationDetails(row.dataset.opId));
   });
@@ -779,7 +841,7 @@ function escapeHTML(str) {
 }
 
 // ============================================================================
-// 6. NOVA OPERAÇÃO (PRÉ-PREENCHIMENTO +30 DIAS ÚTEIS E SIMULAÇÃO EM TEMPO REAL)
+// 6. NOVA OPERAÇÃO (DATAS dd/mm/aaaa, +30 DIAS ÚTEIS, IOF OFICIAL E PREVIEW)
 // ============================================================================
 
 const modalNewOp = document.getElementById("modal-new-op");
@@ -787,25 +849,28 @@ const inputDataInicio = document.getElementById("op-data-inicio");
 const inputPrimeiroVencto = document.getElementById("op-primeiro-vencto");
 const selectTipoTaxa = document.getElementById("op-tipo-taxa");
 const inputTaxa = document.getElementById("op-taxa");
+const chkCobrarIOF = document.getElementById("op-cobrar-iof");
 
 document.getElementById("btn-open-new-op").addEventListener("click", () => {
   const todayISO = toISODate(new Date());
   document.getElementById("form-new-op").reset();
-  inputDataInicio.value = todayISO;
-  inputPrimeiroVencto.value = suggestFirstPaymentDate(todayISO);
+  inputDataInicio.value = formatDateBR(todayISO);
+  inputPrimeiroVencto.value = suggestFirstPaymentDateBR(todayISO);
   selectTipoTaxa.value = "PREFIXADO";
   inputTaxa.value = "1.50";
+  chkCobrarIOF.checked = true;
   updateTaxaFieldUI();
   updateSimulationPreview();
   modalNewOp.classList.remove("hidden");
 });
 
 // Recalcula automaticamente +30 dias úteis sempre que a data da operação mudar
-inputDataInicio.addEventListener("change", () => {
-  if (inputDataInicio.value) {
-    inputPrimeiroVencto.value = suggestFirstPaymentDate(inputDataInicio.value);
-    updateSimulationPreview();
+inputDataInicio.addEventListener("input", () => {
+  const iso = brDateToISO(inputDataInicio.value);
+  if (iso) {
+    inputPrimeiroVencto.value = suggestFirstPaymentDateBR(iso);
   }
+  updateSimulationPreview();
 });
 
 function updateTaxaFieldUI() {
@@ -837,11 +902,12 @@ selectTipoTaxa.addEventListener("change", () => {
   updateSimulationPreview();
 });
 
+chkCobrarIOF.addEventListener("change", updateSimulationPreview);
+
 ["op-principal", "op-qtd-parcelas", "op-primeiro-vencto", "op-taxa"].forEach(id => {
   document.getElementById(id).addEventListener("input", updateSimulationPreview);
 });
 
-// Máscara monetária amigável no campo Principal
 document.getElementById("op-principal").addEventListener("blur", (e) => {
   const val = parseBRLInput(e.target.value);
   if (val > 0) {
@@ -853,18 +919,23 @@ document.getElementById("op-principal").addEventListener("blur", (e) => {
 function updateSimulationPreview() {
   const principal = parseBRLInput(document.getElementById("op-principal").value);
   const qtd = parseInt(document.getElementById("op-qtd-parcelas").value, 10) || 1;
-  const vencto = inputPrimeiroVencto.value || suggestFirstPaymentDate(toISODate(new Date()));
+  const dataInicioISO = brDateToISO(inputDataInicio.value) || toISODate(new Date());
+  const venctoISO = brDateToISO(inputPrimeiroVencto.value) || brDateToISO(suggestFirstPaymentDateBR(dataInicioISO));
   const tipo = selectTipoTaxa.value;
   const taxaDigitada = parseFloat(inputTaxa.value) || 0;
+  const cobrarIOF = chkCobrarIOF.checked;
 
   const effectiveRate = getEffectiveMonthlyRatePercent(tipo, taxaDigitada);
   const badge = document.getElementById("sim-badge-tipo");
   const obs = document.getElementById("sim-observacao");
+  const iofBanner = document.getElementById("sim-iof-banner");
+
+  iofBanner.classList.toggle("hidden", !cobrarIOF);
 
   if (tipo === "PREFIXADO") {
     badge.textContent = `Pré-fixado (${effectiveRate.toFixed(4)}% a.m.)`;
     obs.textContent =
-      "Operação pré-fixada: os valores de parcela, custo total de juros e saldo final total são exatos e fixos até o vencimento.";
+      "Operação pré-fixada: os valores de parcela, custo total e saldo final total são exatos e fixos até o vencimento.";
   } else {
     badge.textContent = `Pós-fixado Proj. (${effectiveRate.toFixed(4)}% a.m.)`;
     obs.textContent =
@@ -872,18 +943,28 @@ function updateSimulationPreview() {
   }
 
   if (principal <= 0) {
+    document.getElementById("sim-iof-valor").textContent = "R$ 0,00";
     document.getElementById("sim-parcela").textContent = "R$ 0,00";
     document.getElementById("sim-custo-total").textContent = "R$ 0,00";
     document.getElementById("sim-saldo-final").textContent = "R$ 0,00";
     return;
   }
 
-  const schedule = calculatePriceSchedule(principal, qtd, vencto, effectiveRate);
-  const saldoFinalTotal = schedule.reduce((acc, p) => acc + p.valor_parcela, 0);
-  const custoTotalJuros = Math.max(0, saldoFinalTotal - principal);
+  const { parcelas, valorIOF } = calculatePriceSchedule(
+    principal,
+    dataInicioISO,
+    qtd,
+    venctoISO,
+    effectiveRate,
+    cobrarIOF
+  );
 
-  document.getElementById("sim-parcela").textContent = formatCurrency(schedule[0].valor_parcela);
-  document.getElementById("sim-custo-total").textContent = formatCurrency(custoTotalJuros);
+  const saldoFinalTotal = parcelas.reduce((acc, p) => acc + p.valor_parcela, 0);
+  const custoTotalEncargos = Math.max(0, saldoFinalTotal - principal);
+
+  document.getElementById("sim-iof-valor").textContent = formatCurrency(valorIOF);
+  document.getElementById("sim-parcela").textContent = formatCurrency(parcelas[0].valor_parcela);
+  document.getElementById("sim-custo-total").textContent = formatCurrency(custoTotalEncargos);
   document.getElementById("sim-saldo-final").textContent = formatCurrency(saldoFinalTotal);
 }
 
@@ -893,11 +974,17 @@ document.getElementById("form-new-op").addEventListener("submit", async (e) => {
 
   const nome = document.getElementById("op-nome").value.trim();
   const principal = parseBRLInput(document.getElementById("op-principal").value);
-  const dataInicio = inputDataInicio.value;
+  const dataInicioISO = brDateToISO(inputDataInicio.value);
   const qtdParcelas = parseInt(document.getElementById("op-qtd-parcelas").value, 10);
-  const primeiroVencto = inputPrimeiroVencto.value;
+  const primeiroVenctoISO = brDateToISO(inputPrimeiroVencto.value);
   const tipoTaxa = selectTipoTaxa.value;
   const taxaMensal = parseFloat(inputTaxa.value) || 0;
+  const cobrarIOF = chkCobrarIOF.checked;
+
+  if (!dataInicioISO || !primeiroVenctoISO) {
+    showToast("Informe datas válidas no formato dd/mm/aaaa.");
+    return;
+  }
 
   if (principal <= 0 || qtdParcelas < 1) {
     showToast("Informe um valor principal e quantidade de parcelas válidos.");
@@ -910,33 +997,40 @@ document.getElementById("form-new-op").addEventListener("submit", async (e) => {
 
   try {
     const effectiveRate = getEffectiveMonthlyRatePercent(tipoTaxa, taxaMensal);
-    const schedule = calculatePriceSchedule(principal, qtdParcelas, primeiroVencto, effectiveRate);
+    const { parcelas: schedule, valorIOF } = calculatePriceSchedule(
+      principal,
+      dataInicioISO,
+      qtdParcelas,
+      primeiroVenctoISO,
+      effectiveRate,
+      cobrarIOF
+    );
 
     let indiceRef = 0;
     if (tipoTaxa === "CDI_MAIS") indiceRef = state.indices.cdiMensal;
     if (tipoTaxa === "SELIC") indiceRef = state.indices.selicMensal;
     if (tipoTaxa === "IPCA_MAIS") indiceRef = state.indices.ipcaMensal;
 
-    // 1. Insere cabeçalho em CRED_operacoes
     const { data: opInserted, error: opErr } = await supabaseClient
       .from("CRED_operacoes")
       .insert({
         user_id: state.user.id,
         nome_operacao: nome,
         valor_principal: principal,
-        data_inicio: dataInicio,
+        data_inicio: dataInicioISO,
         qtd_parcelas: qtdParcelas,
-        data_primeiro_vencto: primeiroVencto,
+        data_primeiro_vencto: primeiroVenctoISO,
         tipo_taxa: tipoTaxa,
         taxa_mensal: taxaMensal,
-        indice_referencia_no_cadastro: indiceRef
+        indice_referencia_no_cadastro: indiceRef,
+        cobrar_iof: cobrarIOF,
+        valor_iof: valorIOF
       })
       .select()
       .single();
 
     if (opErr) throw opErr;
 
-    // 2. Insere parcelas em CRED_parcelas
     const parcelasPayload = schedule.map(p => ({
       operacao_id: opInserted.id,
       user_id: state.user.id,
@@ -978,19 +1072,33 @@ function openOperationDetails(opId) {
     `Início: ${formatDateBR(op.data_inicio)} | ${formatIndexerLabel(op)} | ${m.totalParcelas} parcelas`;
 
   document.getElementById("det-principal").textContent = formatCurrency(op.valor_principal);
+
+  const iofCard = document.getElementById("det-iof-card");
+  if (op.cobrar_iof && Number(op.valor_iof) > 0) {
+    iofCard.classList.remove("hidden");
+    document.getElementById("det-iof").textContent = formatCurrency(op.valor_iof);
+  } else {
+    iofCard.classList.add("hidden");
+  }
+
   document.getElementById("det-progresso").textContent = `${m.pagasCount} / ${m.totalParcelas}`;
   document.getElementById("det-saldo-atual").textContent = formatCurrency(m.saldoDevedorAtual);
   document.getElementById("det-saldo-final").textContent = formatCurrency(m.saldoDevedorFinal);
 
   const avisoEl = document.getElementById("det-projecao-aviso");
+  const iofResumoTexto = op.cobrar_iof
+    ? ` IOF oficial cobrado e financiado: ${formatCurrency(op.valor_iof)} (0,38% flat + 0,0082% a.d. até 365 dias).`
+    : " Operação isenta / sem cobrança de IOF.";
+
   if (op.tipo_taxa !== "PREFIXADO") {
     avisoEl.textContent =
-      `Operação pós-fixada (${formatIndexerLabel(op)}): o Saldo Devedor Final e o desconto a valor presente utilizam as projeções e fechamentos oficiais do Banco Central (${state.indices.fonte}).`;
+      `Operação pós-fixada (${formatIndexerLabel(op)}): o Saldo Devedor Final e o desconto a valor presente utilizam as projeções e fechamentos oficiais do Banco Central (${state.indices.fonte}).${iofResumoTexto}`;
     avisoEl.classList.remove("hidden");
   } else {
-    const custoTotal = op.parcelas.reduce((acc, p) => acc + Number(p.valor_parcela), 0) - Number(op.valor_principal);
+    const somaParcelas = op.parcelas.reduce((acc, p) => acc + Number(p.valor_parcela), 0);
+    const custoTotal = Math.max(0, somaParcelas - Number(op.valor_principal));
     avisoEl.textContent =
-      `Operação pré-fixada: Custo total de juros contratado de ${formatCurrency(Math.max(0, custoTotal))} e Saldo Final Total do contrato de ${formatCurrency(Number(op.valor_principal) + Math.max(0, custoTotal))}.`;
+      `Operação pré-fixada: Custo total de encargos de ${formatCurrency(custoTotal)} e Saldo Final Total do contrato de ${formatCurrency(somaParcelas)}.${iofResumoTexto}`;
     avisoEl.classList.remove("hidden");
   }
 
@@ -1026,7 +1134,6 @@ function openOperationDetails(opId) {
   modalDetails.classList.remove("hidden");
 }
 
-// Abrir modal de edição de parcela individual
 const chkPaga = document.getElementById("edit-inst-paga");
 const paidFields = document.getElementById("paid-fields");
 
@@ -1034,7 +1141,7 @@ chkPaga.addEventListener("change", () => {
   paidFields.classList.toggle("hidden", !chkPaga.checked);
   if (chkPaga.checked) {
     if (!document.getElementById("edit-inst-data-pgto").value) {
-      document.getElementById("edit-inst-data-pgto").value = toISODate(new Date());
+      document.getElementById("edit-inst-data-pgto").value = formatDateBR(toISODate(new Date()));
     }
     if (!document.getElementById("edit-inst-valor-pago").value) {
       document.getElementById("edit-inst-valor-pago").value = document.getElementById("edit-inst-valor").value;
@@ -1050,7 +1157,7 @@ function openEditInstallmentModal(instId) {
 
   document.getElementById("edit-inst-id").value = inst.id;
   document.getElementById("edit-inst-title").textContent = `Editar Parcela #${inst.numero_parcela} (${op.nome_operacao})`;
-  document.getElementById("edit-inst-vencto").value = inst.data_vencimento;
+  document.getElementById("edit-inst-vencto").value = formatDateBR(inst.data_vencimento);
   document.getElementById("edit-inst-valor").value = Number(inst.valor_parcela).toLocaleString("pt-BR", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
@@ -1058,7 +1165,9 @@ function openEditInstallmentModal(instId) {
 
   chkPaga.checked = Boolean(inst.paga);
   paidFields.classList.toggle("hidden", !inst.paga);
-  document.getElementById("edit-inst-data-pgto").value = inst.data_pagamento || toISODate(new Date());
+  document.getElementById("edit-inst-data-pgto").value = inst.data_pagamento
+    ? formatDateBR(inst.data_pagamento)
+    : formatDateBR(toISODate(new Date()));
   document.getElementById("edit-inst-valor-pago").value =
     inst.valor_pago != null
       ? Number(inst.valor_pago).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -1067,16 +1176,21 @@ function openEditInstallmentModal(instId) {
   modalEditInst.classList.remove("hidden");
 }
 
-// Salvar edição da parcela no Supabase e recalcular saldos
 document.getElementById("form-edit-installment").addEventListener("submit", async (e) => {
   e.preventDefault();
 
   const instId = document.getElementById("edit-inst-id").value;
-  const vencto = document.getElementById("edit-inst-vencto").value;
+  const venctoISO = brDateToISO(document.getElementById("edit-inst-vencto").value);
   const valorParcela = parseBRLInput(document.getElementById("edit-inst-valor").value);
   const paga = chkPaga.checked;
-  const dataPgto = paga ? document.getElementById("edit-inst-data-pgto").value : null;
+  const dataPgtoStr = document.getElementById("edit-inst-data-pgto").value;
+  const dataPgtoISO = paga ? brDateToISO(dataPgtoStr) : null;
   const valorPago = paga ? parseBRLInput(document.getElementById("edit-inst-valor-pago").value) : null;
+
+  if (!venctoISO || (paga && !dataPgtoISO)) {
+    showToast("Informe datas válidas no formato dd/mm/aaaa.");
+    return;
+  }
 
   const btn = document.getElementById("btn-save-inst");
   btn.disabled = true;
@@ -1086,10 +1200,10 @@ document.getElementById("form-edit-installment").addEventListener("submit", asyn
     const { error } = await supabaseClient
       .from("CRED_parcelas")
       .update({
-        data_vencimento: vencto,
+        data_vencimento: venctoISO,
         valor_parcela: valorParcela,
         paga,
-        data_pagamento: dataPgto,
+        data_pagamento: dataPgtoISO,
         valor_pago: valorPago,
         editada_manualmente: true,
         atualizado_em: new Date().toISOString()
@@ -1110,7 +1224,6 @@ document.getElementById("form-edit-installment").addEventListener("submit", asyn
   }
 });
 
-// Excluir operação completa
 document.getElementById("btn-delete-op").addEventListener("click", async () => {
   const op = state.operations.find(o => o.id === state.currentOpId);
   if (!op) return;
@@ -1131,7 +1244,6 @@ document.getElementById("btn-delete-op").addEventListener("click", async () => {
   await loadOperations();
 });
 
-// Fechamento genérico de modais
 document.querySelectorAll("[data-close]").forEach(btn => {
   btn.addEventListener("click", () => {
     document.getElementById(btn.dataset.close).classList.add("hidden");
@@ -1155,7 +1267,6 @@ supabaseClient.auth.onAuthStateChange(async (event, session) => {
   }
 
   if (session && session.user && !state.isRecoveryMode) {
-    // Garante que o usuário não está marcado como bloqueado no perfil
     const { data: statusData } = await supabaseClient.rpc("cred_verificar_bloqueio", {
       p_email: session.user.email
     });
@@ -1169,7 +1280,6 @@ supabaseClient.auth.onAuthStateChange(async (event, session) => {
   }
 });
 
-// Checa sessão ativa ao carregar a página
 (async function init() {
   const hash = window.location.hash || "";
   if (hash.includes("type=recovery")) {
