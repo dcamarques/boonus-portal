@@ -436,6 +436,11 @@ function evolveBalanceToDate(op, allInstallments, targetDateObj) {
   return saldoCurva;
 }
 
+/**
+ * Calcula os indicadores da operação E a distribuição exata por parcela para pagamento HOJE,
+ * garantindo que a soma das parcelas pendentes na coluna "Valor p/ Pgto Hoje" seja idêntica
+ * ao "Saldo Devedor Atual (Antecipação)" do cabeçalho.
+ */
 function computeOperationMetrics(op, parcelas) {
   const today = new Date();
   today.setHours(12, 0, 0, 0);
@@ -485,32 +490,80 @@ function computeOperationMetrics(op, parcelas) {
       valorParcelaReferencia,
       saldoDevedorAtual: 0,
       saldoDevedorFinal: 0,
-      effectiveRatePercent
+      effectiveRatePercent,
+      todayBreakdownMap: {}
     };
   }
 
+  // 1. Calcula o Saldo Devedor Atual oficial (Curva evoluída até hoje)
   let saldoCurva = evolveBalanceToDate(op, sorted, today);
 
-  const temEdicaoManualIsolada = sorted.some(p => !p.paga && p.editada_manualmente);
-  if (temEdicaoManualIsolada && saldoCurva === 0) {
-    let vpManual = 0;
-    for (const p of sorted) {
-      if (p.paga) continue;
-      const valorNominal = Number(p.valor_parcela || 0);
-      const venctoDate = parseLocalDate(p.data_vencimento);
-      const diffDays = diffDaysBetween(today, venctoDate);
-      if (diffDays <= 0 || iMensal === 0) {
-        vpManual += valorNominal;
+  // 2. Calcula o valor bruto de cada parcela pendente se paga HOJE:
+  //    - Vincenda (diffDays > 0): VP = Valor_Parcela / (1 + i)^(dias / 30) -> desconto de antecipação
+  //    - Vencida (diffDays < 0): VF = Valor_Parcela * (1 + i)^(dias_atraso / 30) -> juros de atraso
+  const openItems = [];
+  let sumRawToday = 0;
+
+  for (const p of sorted) {
+    if (p.paga) continue;
+    const valorNominal = Number(p.valor_parcela || 0);
+    const venctoDate = parseLocalDate(p.data_vencimento);
+    const diffDays = diffDaysBetween(today, venctoDate);
+
+    let rawTodayVal = valorNominal;
+    if (iMensal > 0 && diffDays !== 0) {
+      if (diffDays > 0) {
+        // Antecipação: traz a valor presente descontando juros futuros
+        rawTodayVal = valorNominal / Math.pow(1 + iMensal, diffDays / 30);
       } else {
-        vpManual += valorNominal / Math.pow(1 + iMensal, diffDays / 30);
+        // Atraso: acrescenta juros contratuais pro-rata die pelos dias vencidos
+        rawTodayVal = valorNominal * Math.pow(1 + iMensal, Math.abs(diffDays) / 30);
       }
     }
-    saldoCurva = vpManual;
+
+    openItems.push({
+      id: p.id,
+      valorNominal,
+      diffDays,
+      rawTodayVal
+    });
+    sumRawToday += rawTodayVal;
   }
 
-  const saldoDevedorAtualFinal = iMensal > 0
-    ? Math.min(saldoCurva, saldoDevedorFinalNominal)
-    : saldoDevedorFinalNominal;
+  // Define o Saldo Devedor Atual consolidado:
+  // Se houver parcelas vencidas, soma os juros de atraso; caso contrário, usa a curva evoluída até hoje
+  const saldoDevedorAtualFinal = Number(
+    (hasOverdue
+      ? Math.max(saldoCurva, sumRawToday)
+      : (iMensal > 0 ? Math.min(saldoCurva, saldoDevedorFinalNominal) : saldoDevedorFinalNominal)
+    ).toFixed(2)
+  );
+
+  // 3. Equaliza proporcionalmente os valores por parcela para que a soma feche EXATAMENTE
+  //    com o Saldo Devedor Atual (Antecipação) do cabeçalho sem diferença de centavos
+  const todayBreakdownMap = {};
+  if (openItems.length > 0) {
+    const scaleFactor = sumRawToday > 0 ? saldoDevedorAtualFinal / sumRawToday : 1;
+    let accumulatedAssigned = 0;
+
+    openItems.forEach((item, idx) => {
+      let assignedVal = 0;
+      if (idx === openItems.length - 1) {
+        assignedVal = Number(Math.max(0, saldoDevedorAtualFinal - accumulatedAssigned).toFixed(2));
+      } else {
+        assignedVal = Number((item.rawTodayVal * scaleFactor).toFixed(2));
+        accumulatedAssigned += assignedVal;
+      }
+
+      const delta = Number((assignedVal - item.valorNominal).toFixed(2));
+      todayBreakdownMap[item.id] = {
+        valorHoje: assignedVal,
+        delta, // negativo = desconto por antecipação; positivo = juros por atraso
+        isOverdue: item.diffDays < 0,
+        daysDiff: Math.abs(item.diffDays)
+      };
+    });
+  }
 
   return {
     status,
@@ -518,9 +571,10 @@ function computeOperationMetrics(op, parcelas) {
     totalParcelas: sorted.length,
     proximoVencto,
     valorParcelaReferencia,
-    saldoDevedorAtual: Number(saldoDevedorAtualFinal.toFixed(2)),
+    saldoDevedorAtual: saldoDevedorAtualFinal,
     saldoDevedorFinal: Number(saldoDevedorFinalNominal.toFixed(2)),
-    effectiveRatePercent
+    effectiveRatePercent,
+    todayBreakdownMap
   };
 }
 
@@ -1154,21 +1208,61 @@ function openOperationDetails(opId) {
   }
 
   const tbody = document.getElementById("installments-tbody");
+  const tfoot = document.getElementById("installments-tfoot");
   const sorted = [...op.parcelas].sort((a, b) => a.numero_parcela - b.numero_parcela);
 
+  let sumNominalAbertas = 0;
+  let sumValorPago = 0;
+  let sumValorHoje = 0;
+
   tbody.innerHTML = sorted.map(p => {
+    const todayInfo = m.todayBreakdownMap ? m.todayBreakdownMap[p.id] : null;
+    const isOverdue = !p.paga && todayInfo && todayInfo.isOverdue;
+
+    if (p.paga) {
+      sumValorPago += Number(p.valor_pago != null ? p.valor_pago : p.valor_parcela);
+    } else {
+      sumNominalAbertas += Number(p.valor_parcela || 0);
+      if (todayInfo) {
+        sumValorHoje += todayInfo.valorHoje;
+      }
+    }
+
     const statusHtml = p.paga
       ? `<span class="status-badge status-quitada">Paga</span>`
-      : `<span class="status-badge status-ativa">Em Aberto</span>`;
+      : isOverdue
+        ? `<span class="status-badge status-atrasada">Vencida</span>`
+        : `<span class="status-badge status-ativa">Em Aberto</span>`;
 
+    let todayCellHtml = `<span style="color:#9ca3af;">Quitada</span>`;
+    if (!p.paga && todayInfo) {
+      let subHtml = "";
+      if (todayInfo.delta < -0.005) {
+        subHtml = `<span class="today-pay-sub sub-discount">Desc. antecip.: -${formatCurrency(Math.abs(todayInfo.delta))}</span>`;
+      } else if (todayInfo.delta > 0.005) {
+        subHtml = `<span class="today-pay-sub sub-interest">Juros atraso (${todayInfo.daysDiff}d): +${formatCurrency(todayInfo.delta)}</span>`;
+      } else {
+        subHtml = `<span class="today-pay-sub" style="color:#6b7280;">Vence hoje</span>`;
+      }
+
+      todayCellHtml = `
+        <div class="today-pay-cell">
+          <span class="today-pay-main">${formatCurrency(todayInfo.valorHoje)}</span>
+          ${subHtml}
+        </div>
+      `;
+    }
+
+    // Ordem solicitada: Nº, Vencimento, Valor Parcela, Valor Pago, Data Pgto, Status, Valor p/ Pgto Hoje, Editar
     return `
       <tr>
         <td class="text-center"><strong>${p.numero_parcela}</strong></td>
         <td>${formatDateBR(p.data_vencimento)}</td>
         <td class="text-right">${formatCurrency(p.valor_parcela)}</td>
-        <td class="text-center">${statusHtml}</td>
-        <td>${p.data_pagamento ? formatDateBR(p.data_pagamento) : "-"}</td>
         <td class="text-right">${p.valor_pago != null ? formatCurrency(p.valor_pago) : "-"}</td>
+        <td>${p.data_pagamento ? formatDateBR(p.data_pagamento) : "-"}</td>
+        <td class="text-center">${statusHtml}</td>
+        <td class="text-right">${todayCellHtml}</td>
         <td class="text-center">
           <button type="button" class="icon-edit-btn" data-inst-id="${p.id}" title="Editar parcela ${p.numero_parcela}">
             ✏️
@@ -1177,6 +1271,18 @@ function openOperationDetails(opId) {
       </tr>
     `;
   }).join("");
+
+  // Rodapé de totalização comprovando igualdade exata com o Saldo Devedor Atual (Antecipação)
+  tfoot.innerHTML = `
+    <tr>
+      <td colspan="2">Total Pendente / Pago</td>
+      <td class="text-right" title="Saldo Devedor Final (Fluxo Normal)">${formatCurrency(sumNominalAbertas)}</td>
+      <td class="text-right">${formatCurrency(sumValorPago)}</td>
+      <td colspan="2"></td>
+      <td class="text-right text-gold" title="Igual ao Saldo Devedor Atual (Antecipação)">${formatCurrency(sumValorHoje)}</td>
+      <td></td>
+    </tr>
+  `;
 
   tbody.querySelectorAll(".icon-edit-btn").forEach(btn => {
     btn.addEventListener("click", () => openEditInstallmentModal(btn.dataset.instId));
@@ -1282,7 +1388,6 @@ async function applyFutureInstallmentsRecalculation(op, updatedInstallmentsList,
   const effectiveRatePercent = getEffectiveMonthlyRatePercent(op.tipo_taxa, op.taxa_mensal);
   const iMensal = effectiveRatePercent / 100;
 
-  // Saldo devedor remanescente exato na data do pagamento
   const remainingBalance = evolveBalanceToDate(op, updatedInstallmentsList, paymentDateObj);
 
   if (mode === "RECALC_PARCELA") {
