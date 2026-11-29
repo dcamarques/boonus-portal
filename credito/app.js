@@ -1,5 +1,5 @@
 /**
- * BOONUS CRÉDITO - MOTOR FINANCEIRO, IOF OFICIAL BANCÁRIO, INTEGRAÇÃO BCB E SUPABASE
+ * BOONUS CRÉDITO - MOTOR FINANCEIRO, IOF OFICIAL BANCÁRIO, RECÁLCULO DE PARCELAS E SUPABASE
  * Arquitetura: Vanilla JS | Tabela Price c/ Carência Real | IOF Decreto 6.306/2007 | Curva Pro-Rata Die | RLS CRED_
  */
 
@@ -71,7 +71,6 @@ function diffDaysBetween(startDateObj, endDateObj) {
   return Math.round((endDateObj.getTime() - startDateObj.getTime()) / msPerDay);
 }
 
-// Converte string digitada no padrão brasileiro dd/mm/aaaa para ISO YYYY-MM-DD
 function brDateToISO(brStr) {
   if (!brStr) return null;
   const clean = brStr.trim();
@@ -113,7 +112,6 @@ document.querySelectorAll(".date-br-input").forEach(el => {
   el.addEventListener("input", () => maskDateBRInput(el));
 });
 
-// Cálculo algorítmico da Páscoa (Meeus/Jones/Butcher) para feriados bancários móveis
 function getEasterDate(year) {
   const a = year % 19;
   const b = Math.floor(year / 100);
@@ -207,7 +205,7 @@ function showToast(msg) {
   el.className = "toast";
   el.textContent = msg;
   container.appendChild(el);
-  setTimeout(() => el.remove(), 4200);
+  setTimeout(() => el.remove(), 4500);
 }
 
 // ============================================================================
@@ -307,11 +305,6 @@ function getEffectiveMonthlyRatePercent(tipoTaxa, taxaMensalDigitada) {
   return ((1 + indexMonthly) * (1 + spread) - 1) * 100;
 }
 
-/**
- * Calcula o IOF oficial bancário (Decreto nº 6.306/2007 - Crédito Pessoa Física):
- * - Alíquota adicional (flat): 0,38% sobre o valor principal
- * - Alíquota diária: 0,0082% ao dia sobre cada amortização de principal, limitado a 365 dias
- */
 function calculateOfficialIOF(principal, dataInicioISO, qtdParcelas, firstDueISO, monthlyRatePercent) {
   const ALIQUOTA_FLAT = 0.0038;     // 0,38%
   const ALIQUOTA_DIARIA = 0.000082; // 0,0082% ao dia
@@ -340,17 +333,12 @@ function calculateOfficialIOF(principal, dataInicioISO, qtdParcelas, firstDueISO
   };
 }
 
-/**
- * Constrói o cronograma Tabela Price considerando a capitalização exata desde data_inicio
- * até o 1º vencimento (ajuste de carência pro-rata die base 30 dias/mês) e períodos subsequentes.
- */
 function buildRawPriceSchedule(baseAmount, dataInicioISO, qtdParcelas, firstDueISO, monthlyRatePercent) {
   const i = monthlyRatePercent / 100;
   const dates = generateInstallmentDates(firstDueISO, qtdParcelas);
   const startDate = parseLocalDate(dataInicioISO || firstDueISO);
   const firstDueDate = parseLocalDate(dates[0]);
 
-  // Dias corridos entre contratação e 1º vencimento (padrão bancário: 30 dias = 1 período mensal)
   const daysToFirst = Math.max(0, diffDaysBetween(startDate, firstDueDate));
   const gracePeriods = daysToFirst / 30;
 
@@ -358,8 +346,6 @@ function buildRawPriceSchedule(baseAmount, dataInicioISO, qtdParcelas, firstDueI
   if (i === 0) {
     pmt = baseAmount / qtdParcelas;
   } else {
-    // Equivalência financeira exata a partir da data_inicio:
-    // VP(0) = PMT * sum_{k=1..n} (1 + i)^(-(gracePeriods + k - 1))
     let sumDiscountFactors = 0;
     for (let k = 1; k <= qtdParcelas; k++) {
       sumDiscountFactors += Math.pow(1 + i, -(gracePeriods + (k - 1)));
@@ -399,9 +385,6 @@ function buildRawPriceSchedule(baseAmount, dataInicioISO, qtdParcelas, firstDueI
   return parcelas;
 }
 
-/**
- * Gera o cronograma completo considerando a opção de cobrança de IOF oficial
- */
 function calculatePriceSchedule(principal, dataInicioISO, qtdParcelas, firstDueISO, monthlyRatePercent, cobrarIOF = false) {
   let valorIOF = 0;
   let baseFinanciada = principal;
@@ -417,20 +400,50 @@ function calculatePriceSchedule(principal, dataInicioISO, qtdParcelas, firstDueI
 }
 
 /**
- * Calcula os indicadores dinâmicos de uma operação existente:
- * - Saldo Devedor Atual (Liquidação Antecipada na data de hoje):
- *   Evolui o saldo devedor desde a DATA INICIAL da operação até HOJE (pro-rata die),
- *   abatendo as parcelas já pagas nas suas datas efetivas de pagamento/vencimento e
- *   incorporando eventuais ajustes manuais feitos nas parcelas.
- *   Dessa forma, antes do 1º vencimento, o saldo devedor reflete o Principal (+ IOF)
- *   acrescido dos juros corridos desde a data inicial até hoje (nunca menor que o principal).
- * - Saldo Devedor Final: soma nominal das parcelas em aberto caso sejam pagas nos vencimentos.
+ * Evolui o saldo devedor desde a data_inicio até uma data alvo (targetDateObj),
+ * abatendo todas as parcelas pagas em ordem cronológica.
  */
+function evolveBalanceToDate(op, allInstallments, targetDateObj) {
+  const startDate = parseLocalDate(op.data_inicio);
+  const effectiveRatePercent = getEffectiveMonthlyRatePercent(op.tipo_taxa, op.taxa_mensal);
+  const iMensal = effectiveRatePercent / 100;
+  const baseFinanciada = Number(op.valor_principal || 0) + (op.cobrar_iof ? Number(op.valor_iof || 0) : 0);
+
+  let saldoCurva = baseFinanciada;
+  let dataCursor = startDate;
+
+  const pagasOrdenadas = allInstallments
+    .filter(p => p.paga)
+    .map(p => ({
+      dataEvento: parseLocalDate(p.data_pagamento || p.data_vencimento),
+      valorAbatido: Number(p.valor_pago != null ? p.valor_pago : p.valor_parcela)
+    }))
+    .filter(pg => pg.dataEvento.getTime() <= targetDateObj.getTime())
+    .sort((a, b) => a.dataEvento.getTime() - b.dataEvento.getTime());
+
+  for (const pg of pagasOrdenadas) {
+    const diasTrecho = Math.max(0, diffDaysBetween(dataCursor, pg.dataEvento));
+    if (diasTrecho > 0 && iMensal > 0) {
+      saldoCurva *= Math.pow(1 + iMensal, diasTrecho / 30);
+    }
+    saldoCurva = Math.max(0, saldoCurva - pg.valorAbatido);
+    if (pg.dataEvento.getTime() > dataCursor.getTime()) {
+      dataCursor = pg.dataEvento;
+    }
+  }
+
+  const diasAteAlvo = Math.max(0, diffDaysBetween(dataCursor, targetDateObj));
+  if (diasAteAlvo > 0 && iMensal > 0) {
+    saldoCurva *= Math.pow(1 + iMensal, diasAteAlvo / 30);
+  }
+
+  return saldoCurva;
+}
+
 function computeOperationMetrics(op, parcelas) {
   const today = new Date();
   today.setHours(12, 0, 0, 0);
 
-  const startDate = parseLocalDate(op.data_inicio);
   const effectiveRatePercent = getEffectiveMonthlyRatePercent(op.tipo_taxa, op.taxa_mensal);
   const iMensal = effectiveRatePercent / 100;
 
@@ -467,7 +480,6 @@ function computeOperationMetrics(op, parcelas) {
     status = "Em Atraso";
   }
 
-  // Se todas as parcelas estão pagas, saldo devedor atual é zero
   if (status === "Quitada") {
     return {
       status,
@@ -481,43 +493,11 @@ function computeOperationMetrics(op, parcelas) {
     };
   }
 
-  // Evolução da curva de saldo devedor desde a Data Inicial até Hoje:
-  // Parte do Principal + IOF na data_inicio e capitaliza juros pro-rata die (base 30 dias/mês)
-  const baseFinanciada = Number(op.valor_principal || 0) + (op.cobrar_iof ? Number(op.valor_iof || 0) : 0);
+  let saldoCurva = evolveBalanceToDate(op, sorted, today);
 
-  let saldoCurva = baseFinanciada;
-  let dataCursor = startDate;
-
-  // Abate todas as parcelas já pagas em ordem cronológica de pagamento/vencimento
-  const pagasOrdenadas = sorted
-    .filter(p => p.paga)
-    .map(p => ({
-      dataEvento: parseLocalDate(p.data_pagamento || p.data_vencimento),
-      valorAbatido: Number(p.valor_pago != null ? p.valor_pago : p.valor_parcela)
-    }))
-    .sort((a, b) => a.dataEvento.getTime() - b.dataEvento.getTime());
-
-  for (const pg of pagasOrdenadas) {
-    const diasTrecho = Math.max(0, diffDaysBetween(dataCursor, pg.dataEvento));
-    if (diasTrecho > 0 && iMensal > 0) {
-      saldoCurva *= Math.pow(1 + iMensal, diasTrecho / 30);
-    }
-    saldoCurva = Math.max(0, saldoCurva - pg.valorAbatido);
-    if (pg.dataEvento.getTime() > dataCursor.getTime()) {
-      dataCursor = pg.dataEvento;
-    }
-  }
-
-  // Capitaliza juros corridos desde o último evento (data_inicio ou último pagamento) até HOJE
-  const diasAteHoje = Math.max(0, diffDaysBetween(dataCursor, today));
-  if (diasAteHoje > 0 && iMensal > 0) {
-    saldoCurva *= Math.pow(1 + iMensal, diasAteHoje / 30);
-  }
-
-  // Caso alguma parcela em aberto tenha sido editada manualmente para valor diferente da curva original,
-  // ajusta pela equivalência a valor presente das parcelas em aberto garantindo piso mínimo consistente
-  const temEdicaoManualAberta = sorted.some(p => !p.paga && p.editada_manualmente);
-  if (temEdicaoManualAberta) {
+  // Se houver parcelas editadas manualmente sem recálculo estrutural, usa equivalência a valor presente
+  const temEdicaoManualIsolada = sorted.some(p => !p.paga && p.editada_manualmente);
+  if (temEdicaoManualIsolada && saldoCurva === 0) {
     let vpManual = 0;
     for (const p of sorted) {
       if (p.paga) continue;
@@ -533,7 +513,6 @@ function computeOperationMetrics(op, parcelas) {
     saldoCurva = vpManual;
   }
 
-  // Garante que o saldo para liquidação antecipada nunca supere o fluxo nominal total em aberto
   const saldoDevedorAtualFinal = iMensal > 0
     ? Math.min(saldoCurva, saldoDevedorFinalNominal)
     : saldoDevedorFinalNominal;
@@ -1132,7 +1111,7 @@ document.getElementById("form-new-op").addEventListener("submit", async (e) => {
 });
 
 // ============================================================================
-// 7. DETALHES DA OPERAÇÃO E EDIÇÃO PARCELA A PARCELA (ÍCONE DE LÁPIS)
+// 7. DETALHES DA OPERAÇÃO, EDIÇÃO DE PARCELA E RECÁLCULO FUTURO (PARCELA VS PRAZO)
 // ============================================================================
 
 const modalDetails = document.getElementById("modal-op-details");
@@ -1213,6 +1192,35 @@ function openOperationDetails(opId) {
 
 const chkPaga = document.getElementById("edit-inst-paga");
 const paidFields = document.getElementById("paid-fields");
+const recalcModeBox = document.getElementById("recalc-mode-box");
+const selectRecalcMode = document.getElementById("edit-inst-recalc-mode");
+const recalcModeHint = document.getElementById("recalc-mode-hint");
+
+function updateRecalcBoxVisibility() {
+  if (!chkPaga.checked) {
+    recalcModeBox.classList.add("hidden");
+    return;
+  }
+  const valorParcela = parseBRLInput(document.getElementById("edit-inst-valor").value);
+  const valorPago = parseBRLInput(document.getElementById("edit-inst-valor-pago").value);
+  const diff = Math.abs(valorPago - valorParcela);
+
+  recalcModeBox.classList.toggle("hidden", diff < 0.01);
+}
+
+selectRecalcMode.addEventListener("change", () => {
+  const mode = selectRecalcMode.value;
+  if (mode === "RECALC_PARCELA") {
+    recalcModeHint.textContent =
+      "Redistribui o saldo remanescente na data do pagamento entre as parcelas futuras pela Tabela Price, mantendo o prazo final.";
+  } else if (mode === "ABATER_PRAZO") {
+    recalcModeHint.textContent =
+      "Mantém o valor atual das próximas prestações e abate/ajusta a diferença nas últimas parcelas do contrato.";
+  } else {
+    recalcModeHint.textContent =
+      "Salva apenas o pagamento desta parcela sem alterar o valor das demais parcelas em aberto.";
+  }
+});
 
 chkPaga.addEventListener("change", () => {
   paidFields.classList.toggle("hidden", !chkPaga.checked);
@@ -1224,7 +1232,11 @@ chkPaga.addEventListener("change", () => {
       document.getElementById("edit-inst-valor-pago").value = document.getElementById("edit-inst-valor").value;
     }
   }
+  updateRecalcBoxVisibility();
 });
+
+document.getElementById("edit-inst-valor").addEventListener("input", updateRecalcBoxVisibility);
+document.getElementById("edit-inst-valor-pago").addEventListener("input", updateRecalcBoxVisibility);
 
 function openEditInstallmentModal(instId) {
   const op = state.operations.find(o => o.id === state.currentOpId);
@@ -1250,7 +1262,155 @@ function openEditInstallmentModal(instId) {
       ? Number(inst.valor_pago).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
       : Number(inst.valor_parcela).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+  selectRecalcMode.value = "RECALC_PARCELA";
+  updateRecalcBoxVisibility();
   modalEditInst.classList.remove("hidden");
+}
+
+/**
+ * Recalcula as parcelas futuras em aberto após um pagamento com valor diferente:
+ * - RECALC_PARCELA: calcula o saldo remanescente exato na data do pagamento e gera
+ *   nova Tabela Price sobre as parcelas futuras em aberto mantendo as datas de vencimento.
+ * - ABATER_PRAZO: evolui o saldo remanescente vencimento a vencimento mantendo o valor
+ *   da parcela contratada; se houver amortização extra, quita/remove as últimas parcelas
+ *   e ajusta o resíduo na nova última parcela; se houver pagamento a menor, adiciona o
+ *   saldo residual nas últimas parcelas (criando parcela extra se necessário).
+ */
+async function applyFutureInstallmentsRecalculation(op, updatedInstallmentsList, paymentDateISO, mode) {
+  const openInstallments = updatedInstallmentsList
+    .filter(p => !p.paga)
+    .sort((a, b) => a.numero_parcela - b.numero_parcela);
+
+  if (openInstallments.length === 0 || mode === "NAO_RECALCULAR") return;
+
+  const paymentDateObj = parseLocalDate(paymentDateISO);
+  const effectiveRatePercent = getEffectiveMonthlyRatePercent(op.tipo_taxa, op.taxa_mensal);
+  const iMensal = effectiveRatePercent / 100;
+
+  // Saldo devedor remanescente exato na data do pagamento
+  const remainingBalance = evolveBalanceToDate(op, updatedInstallmentsList, paymentDateObj);
+
+  if (mode === "RECALC_PARCELA") {
+    const firstOpenDueDate = parseLocalDate(openInstallments[0].data_vencimento);
+    const daysToFirstOpen = Math.max(0, diffDaysBetween(paymentDateObj, firstOpenDueDate));
+    const gracePeriods = daysToFirstOpen / 30;
+    const nOpen = openInstallments.length;
+
+    let newPmt = 0;
+    if (remainingBalance <= 0.01) {
+      newPmt = 0;
+    } else if (iMensal === 0) {
+      newPmt = remainingBalance / nOpen;
+    } else {
+      let sumDiscount = 0;
+      for (let k = 1; k <= nOpen; k++) {
+        sumDiscount += Math.pow(1 + iMensal, -(gracePeriods + (k - 1)));
+      }
+      newPmt = remainingBalance / sumDiscount;
+    }
+
+    let saldo = remainingBalance;
+    for (let idx = 0; idx < nOpen; idx++) {
+      const inst = openInstallments[idx];
+      const exp = idx === 0 ? gracePeriods : 1;
+      const juros = saldo * (Math.pow(1 + iMensal, exp) - 1);
+      let amort = newPmt - juros;
+      let valParc = newPmt;
+
+      if (idx === nOpen - 1) {
+        amort = saldo;
+        valParc = amort + juros;
+      }
+      saldo = Math.max(0, saldo - amort);
+
+      await supabaseClient
+        .from("CRED_parcelas")
+        .update({
+          valor_parcela: Number(Math.max(0, valParc).toFixed(2)),
+          valor_amortizacao: Number(Math.max(0, amort).toFixed(2)),
+          valor_juros: Number(Math.max(0, juros).toFixed(2)),
+          editada_manualmente: true,
+          atualizado_em: new Date().toISOString()
+        })
+        .eq("id", inst.id);
+    }
+    return;
+  }
+
+  if (mode === "ABATER_PRAZO") {
+    const standardPmt = Number(openInstallments[0].valor_parcela || 0);
+    let saldo = remainingBalance;
+    let cursorDate = paymentDateObj;
+    const toDeleteIds = [];
+
+    for (let idx = 0; idx < openInstallments.length; idx++) {
+      const inst = openInstallments[idx];
+      const dueDate = parseLocalDate(inst.data_vencimento);
+      const days = Math.max(0, diffDaysBetween(cursorDate, dueDate));
+      const juros = iMensal > 0 ? saldo * (Math.pow(1 + iMensal, days / 30) - 1) : 0;
+      const saldoComJuros = saldo + juros;
+
+      if (saldoComJuros <= 0.01) {
+        // Parcela eliminada pela antecipação (redução de prazo)
+        toDeleteIds.push(inst.id);
+        continue;
+      }
+
+      if (idx < openInstallments.length - 1) {
+        if (saldoComJuros <= standardPmt + 0.01) {
+          // Esta parcela passa a ser a nova última parcela quitando o resíduo
+          const amort = saldo;
+          await supabaseClient
+            .from("CRED_parcelas")
+            .update({
+              valor_parcela: Number(saldoComJuros.toFixed(2)),
+              valor_amortizacao: Number(amort.toFixed(2)),
+              valor_juros: Number(juros.toFixed(2)),
+              editada_manualmente: true,
+              atualizado_em: new Date().toISOString()
+            })
+            .eq("id", inst.id);
+          saldo = 0;
+        } else {
+          // Mantém o valor padrão da parcela
+          const amort = standardPmt - juros;
+          saldo = Math.max(0, saldoComJuros - standardPmt);
+          await supabaseClient
+            .from("CRED_parcelas")
+            .update({
+              valor_parcela: Number(standardPmt.toFixed(2)),
+              valor_amortizacao: Number(amort.toFixed(2)),
+              valor_juros: Number(juros.toFixed(2)),
+              editada_manualmente: true,
+              atualizado_em: new Date().toISOString()
+            })
+            .eq("id", inst.id);
+        }
+      } else {
+        // Última parcela existente: absorve o saldo residual (seja menor ou maior que a parcela padrão)
+        await supabaseClient
+          .from("CRED_parcelas")
+          .update({
+            valor_parcela: Number(saldoComJuros.toFixed(2)),
+            valor_amortizacao: Number(saldo.toFixed(2)),
+            valor_juros: Number(juros.toFixed(2)),
+            editada_manualmente: true,
+            atualizado_em: new Date().toISOString()
+          })
+          .eq("id", inst.id);
+        saldo = 0;
+      }
+
+      cursorDate = dueDate;
+    }
+
+    if (toDeleteIds.length > 0) {
+      await supabaseClient
+        .from("CRED_parcelas")
+        .delete()
+        .in("id", toDeleteIds);
+    }
+  }
 }
 
 document.getElementById("form-edit-installment").addEventListener("submit", async (e) => {
@@ -1263,6 +1423,7 @@ document.getElementById("form-edit-installment").addEventListener("submit", asyn
   const dataPgtoStr = document.getElementById("edit-inst-data-pgto").value;
   const dataPgtoISO = paga ? brDateToISO(dataPgtoStr) : null;
   const valorPago = paga ? parseBRLInput(document.getElementById("edit-inst-valor-pago").value) : null;
+  const recalcMode = selectRecalcMode.value;
 
   if (!venctoISO || (paga && !dataPgtoISO)) {
     showToast("Informe datas válidas no formato dd/mm/aaaa.");
@@ -1289,8 +1450,19 @@ document.getElementById("form-edit-installment").addEventListener("submit", asyn
 
     if (error) throw error;
 
+    // Se paga com valor diferente, aplica a regra escolhida no seletor para as parcelas futuras
+    const op = state.operations.find(o => o.id === state.currentOpId);
+    if (op && paga && Math.abs((valorPago || 0) - valorParcela) >= 0.01 && recalcMode !== "NAO_RECALCULAR") {
+      const updatedList = op.parcelas.map(p =>
+        p.id === instId
+          ? { ...p, data_vencimento: venctoISO, valor_parcela: valorParcela, paga: true, data_pagamento: dataPgtoISO, valor_pago: valorPago }
+          : p
+      );
+      await applyFutureInstallmentsRecalculation(op, updatedList, dataPgtoISO, recalcMode);
+    }
+
     modalEditInst.classList.add("hidden");
-    showToast("Parcela atualizada e saldos recalculados!");
+    showToast("Parcela salva e cronograma atualizado com sucesso!");
     await loadOperations();
     openOperationDetails(state.currentOpId);
   } catch (err) {
