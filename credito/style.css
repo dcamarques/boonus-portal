@@ -58,6 +58,7 @@ body {
   cursor: pointer;
   border: 1px solid transparent;
   transition: all 0.18s ease;
+  text-decoration: none;
 }
 
 .btn:disabled {
@@ -109,6 +110,11 @@ body {
 .btn-sm {
   padding: 6px 12px;
   font-size: 0.8rem;
+}
+
+.btn-xs {
+  padding: 4px 8px;
+  font-size: 0.74rem;
 }
 
 .btn-block {
@@ -386,7 +392,7 @@ body {
   margin-bottom: 14px;
 }
 
-/* ==================== APP DASHBOARD ==================== */
+/* ==================== APP DASHBOARD & NAVEGAÇÃO ==================== */
 .app-wrapper {
   max-width: 1380px;
   margin: 0 auto;
@@ -403,7 +409,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  margin-bottom: 20px;
+  margin-bottom: 14px;
   border-bottom: 3px solid var(--gold-500);
 }
 
@@ -461,6 +467,190 @@ body {
   background: rgba(255, 255, 255, 0.08);
   padding: 6px 12px;
   border-radius: 20px;
+}
+
+/* Abas Principais (Carteira / Equipe) */
+.main-nav-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+  border-bottom: 2px solid #e2e8f0;
+  padding-bottom: 8px;
+}
+
+.main-nav-btn {
+  padding: 9px 18px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: #ffffff;
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: 0.15s;
+}
+
+.main-nav-btn:hover {
+  color: var(--navy-900);
+  background: #f8fafc;
+}
+
+.main-nav-btn.active {
+  background: var(--navy-900);
+  color: var(--gold-500);
+  border-color: var(--navy-900);
+}
+
+/* Seletor Minhas Operações vs Compartilhadas Comigo */
+.scope-switcher {
+  display: inline-flex;
+  background: #f1f5f9;
+  padding: 4px;
+  border-radius: 8px;
+  gap: 4px;
+}
+
+.scope-btn {
+  border: none;
+  background: transparent;
+  padding: 7px 14px;
+  border-radius: 6px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: 0.15s;
+}
+
+.scope-btn.active {
+  background: #ffffff;
+  color: var(--navy-900);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.count-pill {
+  background: #e2e8f0;
+  color: var(--navy-900);
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+}
+
+.scope-btn.active .count-pill {
+  background: var(--navy-900);
+  color: var(--gold-500);
+}
+
+/* ==================== ABA EQUIPE & COMPARTILHAMENTO ==================== */
+.team-layout {
+  display: grid;
+  grid-template-columns: 390px 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.panel-body-pad {
+  padding: 18px 20px;
+}
+
+.divider {
+  border: none;
+  border-top: 1px solid var(--border-color);
+  margin: 18px 0;
+}
+
+.sub-section-title {
+  font-size: 0.92rem;
+  color: var(--navy-900);
+  margin-bottom: 4px;
+}
+
+.members-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.member-card {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 12px;
+  background: #f8fafc;
+  cursor: pointer;
+  transition: 0.15s;
+}
+
+.member-card:hover {
+  border-color: #94a3b8;
+}
+
+.member-card.selected {
+  border-color: var(--gold-500);
+  background: #fffbeb;
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.25);
+}
+
+.member-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.member-card-top strong {
+  font-size: 0.9rem;
+  color: var(--navy-900);
+  display: block;
+}
+
+.member-card-top small {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.perm-select {
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: #ffffff;
+  color: var(--navy-900);
+  min-width: 190px;
+}
+
+.perm-select.perm-consulta {
+  border-color: #93c5fd;
+  background: #eff6ff;
+  color: #1e40af;
+}
+
+.perm-select.perm-edicao {
+  border-color: #fcd34d;
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.shared-tag {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 0.72rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #f1f5f9;
+  color: #475569;
+  font-weight: 500;
 }
 
 /* KPIs */
@@ -659,6 +849,11 @@ body {
 .status-atrasada {
   background: var(--danger-bg);
   color: var(--danger);
+}
+
+.status-pendente {
+  background: var(--warning-bg);
+  color: #92400e;
 }
 
 .badge-util {
@@ -904,6 +1099,12 @@ body {
 }
 
 /* Responsividade Mobile */
+@media (max-width: 900px) {
+  .team-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 640px) {
   .form-grid {
     grid-template-columns: 1fr;
@@ -920,139 +1121,11 @@ body {
   }
 }
 
-/* ==================== ESTILOS EXCLUSIVOS DE IMPRESSÃO / PDF ==================== */
 @media print {
-  @page {
-    size: A4 portrait;
-    margin: 12mm;
-  }
-
-  body {
-    background: #ffffff !important;
-    color: #111827 !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-
   .no-print {
     display: none !important;
   }
-
   .print-only {
     display: block !important;
-    width: 100%;
-  }
-
-  .pdf-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: #0b192c;
-    color: #ffffff;
-    padding: 14px 18px;
-    border-radius: 8px;
-    border-bottom: 3px solid #d4af37;
-    margin-bottom: 14px;
-  }
-
-  .pdf-brand {
-    display: inline-block;
-    color: #d4af37;
-    font-weight: 700;
-    font-size: 11px;
-    letter-spacing: 1.5px;
-    border: 1px solid #d4af37;
-    padding: 2px 8px;
-    border-radius: 4px;
-    margin-bottom: 4px;
-  }
-
-  .pdf-header h1 {
-    font-size: 16px;
-    margin: 0;
-  }
-
-  .pdf-meta {
-    text-align: right;
-    font-size: 11px;
-    color: #e2e8f0;
-    line-height: 1.4;
-  }
-
-  .pdf-kpis {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-
-  .pdf-kpi-box {
-    border: 1px solid #cbd5e1;
-    background: #f8fafc;
-    padding: 8px 10px;
-    border-radius: 6px;
-  }
-
-  .pdf-kpi-box span {
-    display: block;
-    font-size: 9px;
-    text-transform: uppercase;
-    color: #4b5563;
-    margin-bottom: 2px;
-  }
-
-  .pdf-kpi-box strong {
-    font-size: 12px;
-    color: #0b192c;
-  }
-
-  .pdf-note {
-    background: #eff6ff;
-    border: 1px solid #bfdbfe;
-    color: #1e3a8a;
-    padding: 8px 10px;
-    border-radius: 6px;
-    font-size: 10px;
-    margin-bottom: 12px;
-    line-height: 1.35;
-  }
-
-  .pdf-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 10px;
-  }
-
-  .pdf-table th {
-    background: #0b192c;
-    color: #ffffff;
-    padding: 6px 8px;
-    text-align: left;
-    font-weight: 600;
-  }
-
-  .pdf-table td {
-    padding: 5px 8px;
-    border-bottom: 1px solid #e5e7eb;
-  }
-
-  .pdf-table tr:nth-child(even) td {
-    background: #f9fafb;
-  }
-
-  .pdf-table tfoot td {
-    background: #f1f5f9;
-    border-top: 2px solid #0b192c;
-    font-weight: 700;
-    padding: 7px 8px;
-  }
-
-  .pdf-footer {
-    margin-top: 14px;
-    font-size: 9px;
-    color: #6b7280;
-    text-align: center;
-    border-top: 1px solid #e5e7eb;
-    padding-top: 8px;
   }
 }
