@@ -1,1 +1,1469 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Boonus Corp | Painel Administrativo</title>
+    <meta name="robots" content="noindex, nofollow">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --surface-hover: #273549;
+            --border: #334155;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --accent: #2563eb;
+            --accent-hover: #1d4ed8;
+            --gold: #f59e0b;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+        }
 
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            line-height: 1.5;
+        }
+
+        .hidden { display: none !important; }
+
+        /* LOGIN & RECOVERY */
+        .auth-wrapper {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+        }
+
+        .auth-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 2rem;
+            width: 100%;
+            max-width: 420px;
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.6);
+        }
+
+        .auth-logo {
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .auth-logo h1 {
+            font-size: 1.8rem;
+            font-weight: 800;
+            letter-spacing: -0.5px;
+        }
+
+        .auth-logo h1 span { color: var(--gold); }
+        .auth-logo p { color: var(--muted); font-size: 0.9rem; margin-top: 0.25rem; }
+
+        .form-group { margin-bottom: 1rem; }
+        .form-group label {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--muted);
+            margin-bottom: 0.35rem;
+            font-weight: 500;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 0.65rem 0.85rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: #0f172a;
+            color: var(--text);
+            font-size: 0.95rem;
+            outline: none;
+        }
+
+        input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            padding: 0.65rem 1.1rem;
+            border-radius: 8px;
+            border: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: background 0.2s, opacity 0.2s;
+            text-decoration: none;
+        }
+
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-primary { background: var(--accent); color: #fff; }
+        .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+        .btn-success { background: var(--success); color: #06281e; }
+        .btn-warning { background: var(--warning); color: #2b1800; }
+        .btn-danger { background: var(--danger); color: #fff; }
+        .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+        .btn-ghost:hover { background: var(--surface-hover); }
+        .btn-sm { padding: 0.4rem 0.7rem; font-size: 0.8rem; }
+        .btn-block { width: 100%; }
+
+        .alert {
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            font-size: 0.88rem;
+            margin-bottom: 1rem;
+            border: 1px solid transparent;
+        }
+
+        .alert-error { background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+        .alert-success { background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.4); color: #6ee7b7; }
+        .alert-warning { background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.4); color: #fcd34d; }
+
+        /* APP SHELL */
+        .topbar {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 0.9rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+            position: sticky;
+            top: 0;
+            z-index: 20;
+        }
+
+        .brand {
+            font-size: 1.25rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .brand span { color: var(--gold); }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            font-size: 0.88rem;
+            color: var(--muted);
+        }
+
+        .tabs {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 0 1.5rem;
+            display: flex;
+            gap: 0.25rem;
+            overflow-x: auto;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid transparent;
+            color: var(--muted);
+            padding: 0.9rem 1.1rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .tab-btn.active {
+            color: var(--text);
+            border-bottom-color: var(--gold);
+        }
+
+        .main {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 1.5rem;
+        }
+
+        /* KPI CARDS */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .kpi-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.15rem;
+        }
+
+        .kpi-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+        .kpi-value { font-size: 1.85rem; font-weight: 800; margin-top: 0.35rem; }
+        .kpi-sub { font-size: 0.78rem; color: var(--muted); margin-top: 0.2rem; }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1rem;
+        }
+
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .panel-title { font-size: 1.05rem; font-weight: 700; }
+
+        .filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.65rem;
+            margin-bottom: 1rem;
+        }
+
+        .filters input, .filters select {
+            width: auto;
+            min-width: 170px;
+            flex: 1;
+        }
+
+        /* TABLES */
+        .table-wrap {
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88rem;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 0.75rem 0.65rem;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+
+        th {
+            color: var(--muted);
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            font-weight: 600;
+        }
+
+        tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+        .badge {
+            display: inline-block;
+            padding: 0.2rem 0.55rem;
+            border-radius: 999px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .b-ativo { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+        .b-degustacao { background: rgba(56, 189, 248, 0.18); color: #38bdf8; }
+        .b-inadimplente, .b-bloqueado { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+        .b-cancelado { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
+        .b-master { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+        .b-suporte { background: rgba(37, 99, 235, 0.2); color: #93c5fd; }
+
+        .actions-cell { display: flex; gap: 0.35rem; }
+
+        /* BAR LIST */
+        .bar-item { margin-bottom: 0.75rem; }
+        .bar-head { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 0.25rem; }
+        .bar-track { background: #0f172a; height: 8px; border-radius: 999px; overflow: hidden; }
+        .bar-fill { background: var(--accent); height: 100%; border-radius: 999px; }
+
+        /* MODAL */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.75);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            z-index: 50;
+        }
+
+        .modal {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            width: 100%;
+            max-width: 640px;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 1.5rem;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.25rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 0.85rem;
+        }
+
+        .checkbox-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 0.5rem;
+            margin-top: 0.35rem;
+        }
+
+        .check-card {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: #0f172a;
+            border: 1px solid var(--border);
+            padding: 0.55rem 0.75rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+
+        .check-card input { width: auto; }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.6rem;
+            margin-top: 1.25rem;
+            padding-top: 0.9rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .empty-state {
+            text-align: center;
+            color: var(--muted);
+            padding: 2rem 1rem;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- TELA DE LOGIN -->
+    <div id="auth-screen" class="auth-wrapper">
+        <div class="auth-card">
+            <div class="auth-logo">
+                <h1>Boonus<span>Corp</span></h1>
+                <p>Gestão de Assinantes, Equipes e Acessos</p>
+            </div>
+
+            <div id="auth-alert" class="alert hidden"></div>
+
+            <!-- Formulário de Login -->
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="login-email">E-mail</label>
+                    <input type="email" id="login-email" required autocomplete="email" placeholder="seu@email.com">
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Senha</label>
+                    <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••••">
+                </div>
+                <button type="submit" id="btn-login" class="btn btn-primary btn-block">Entrar no Painel</button>
+                <div style="text-align:center; margin-top:1rem;">
+                    <button type="button" id="btn-forgot" class="btn btn-ghost btn-sm">Esqueci minha senha</button>
+                </div>
+            </form>
+
+            <!-- Formulário de Nova Senha (após clicar no link do e-mail) -->
+            <form id="recovery-form" class="hidden">
+                <div class="form-group">
+                    <label for="new-password">Nova Senha (mínimo 6 caracteres)</label>
+                    <input type="password" id="new-password" required minlength="6" placeholder="Digite a nova senha">
+                </div>
+                <div class="form-group">
+                    <label for="confirm-password">Confirmar Nova Senha</label>
+                    <input type="password" id="confirm-password" required minlength="6" placeholder="Repita a nova senha">
+                </div>
+                <button type="submit" id="btn-save-password" class="btn btn-success btn-block">Salvar Nova Senha e Entrar</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- PAINEL PRINCIPAL -->
+    <div id="app-screen" class="hidden">
+        <header class="topbar">
+            <div class="brand">Boonus<span>Corp</span></div>
+            <div class="user-info">
+                <span id="current-user-label"></span>
+                <button id="btn-refresh" class="btn btn-ghost btn-sm">Atualizar</button>
+                <button id="btn-logout" class="btn btn-danger btn-sm">Sair</button>
+            </div>
+        </header>
+
+        <nav class="tabs">
+            <button class="tab-btn active" data-tab="dashboard">Visão Geral</button>
+            <button class="tab-btn" data-tab="assinantes">Assinantes</button>
+            <button class="tab-btn" data-tab="acessos">Acessos & Visitantes</button>
+            <button class="tab-btn" data-tab="equipe">Minha Equipe</button>
+        </nav>
+
+        <main class="main">
+            <!-- ABA 1: DASHBOARD -->
+            <section id="tab-dashboard">
+                <div class="kpi-grid">
+                    <div class="kpi-card">
+                        <div class="kpi-label">Assinantes Ativos</div>
+                        <div class="kpi-value" id="kpi-ativos" style="color:var(--success)">0</div>
+                        <div class="kpi-sub">Em dia</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">Em Degustação</div>
+                        <div class="kpi-value" id="kpi-degustacao" style="color:#38bdf8">0</div>
+                        <div class="kpi-sub">Período de teste</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">Vencendo (7 dias)</div>
+                        <div class="kpi-value" id="kpi-vencendo" style="color:var(--warning)">0</div>
+                        <div class="kpi-sub">Atenção comercial</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">Inadimplentes / Vencidos</div>
+                        <div class="kpi-value" id="kpi-vencidos" style="color:var(--danger)">0</div>
+                        <div class="kpi-sub">Acesso expirado ou atraso</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">Usuários das Equipes</div>
+                        <div class="kpi-value" id="kpi-usuarios">0</div>
+                        <div class="kpi-sub">Cadastrados por assinantes</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">Visitantes (Total)</div>
+                        <div class="kpi-value" id="kpi-visitantes">0</div>
+                        <div class="kpi-sub" id="kpi-visitantes-hoje">0 hoje</div>
+                    </div>
+                </div>
+
+                <div class="two-col">
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-title">Acessos por Projeto</div>
+                        </div>
+                        <div id="chart-projetos"></div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-title">Acessos por Região (UF)</div>
+                        </div>
+                        <div id="chart-regioes"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ABA 2: ASSINANTES -->
+            <section id="tab-assinantes" class="hidden">
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title">Gestão de Assinantes</div>
+                        <button id="btn-novo-assinante" class="btn btn-primary btn-sm">+ Novo Assinante</button>
+                    </div>
+
+                    <div class="filters">
+                        <input type="text" id="filtro-ass-busca" placeholder="Buscar por nome, empresa, e-mail ou cidade...">
+                        <select id="filtro-ass-status">
+                            <option value="">Todos os status</option>
+                            <option value="ativo">Ativo (Em dia)</option>
+                            <option value="degustacao">Em Degustação</option>
+                            <option value="vencendo">Vencendo em 7 dias</option>
+                            <option value="inadimplente">Inadimplente</option>
+                            <option value="cancelado">Cancelado</option>
+                        </select>
+                    </div>
+
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Assinante / Empresa</th>
+                                    <th>Status</th>
+                                    <th>Início</th>
+                                    <th>Último Pgto</th>
+                                    <th>Acesso Ativo Até</th>
+                                    <th>Região</th>
+                                    <th>Equipe</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-assinantes"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ABA 3: ACESSOS & VISITANTES -->
+            <section id="tab-acessos" class="hidden">
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title">Monitor de Acessos & Visitantes</div>
+                    </div>
+
+                    <div class="filters">
+                        <select id="filtro-log-tipo">
+                            <option value="">Todos os tipos</option>
+                            <option value="visitante">Visitante (não sequenciou)</option>
+                            <option value="assinante">Assinante</option>
+                            <option value="usuario">Usuário de Equipe</option>
+                        </select>
+                        <select id="filtro-log-projeto">
+                            <option value="">Todos os projetos</option>
+                        </select>
+                        <input type="text" id="filtro-log-uf" placeholder="Filtrar UF (ex: RJ, SP)...">
+                    </div>
+
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Data / Hora</th>
+                                    <th>Tipo</th>
+                                    <th>Projeto / Página</th>
+                                    <th>Identificação</th>
+                                    <th>Região</th>
+                                    <th>Dispositivo</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-acessos"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ABA 4: MINHA EQUIPE -->
+            <section id="tab-equipe" class="hidden">
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title">Equipe Interna Boonus Corp</div>
+                        <button id="btn-novo-membro" class="btn btn-primary btn-sm hidden">+ Novo Membro</button>
+                    </div>
+
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Nome</th>
+                                    <th>E-mail</th>
+                                    <th>Perfil</th>
+                                    <th>Status</th>
+                                    <th>Tentativas</th>
+                                    <th>Último Acesso</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-equipe"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL: CADASTRO / EDIÇÃO DE ASSINANTE -->
+    <div id="modal-assinante" class="modal-backdrop hidden">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modal-ass-title">Novo Assinante</h3>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('modal-assinante')">Fechar</button>
+            </div>
+            <form id="form-assinante">
+                <input type="hidden" id="ass-id">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Nome do Responsável *</label>
+                        <input type="text" id="ass-nome" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Empresa</label>
+                        <input type="text" id="ass-empresa">
+                    </div>
+                    <div class="form-group">
+                        <label>E-mail *</label>
+                        <input type="email" id="ass-email" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Telefone / WhatsApp</label>
+                        <input type="text" id="ass-telefone" placeholder="(21) 99999-9999">
+                    </div>
+                    <div class="form-group">
+                        <label>Status *</label>
+                        <select id="ass-status">
+                            <option value="degustacao">Em Degustação</option>
+                            <option value="ativo">Ativo (Em dia)</option>
+                            <option value="inadimplente">Inadimplente</option>
+                            <option value="cancelado">Cancelado</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Data de Início *</label>
+                        <input type="date" id="ass-inicio" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Data Último Pagamento</label>
+                        <input type="date" id="ass-pgto">
+                    </div>
+                    <div class="form-group">
+                        <label>Acesso Ativo Até</label>
+                        <input type="date" id="ass-ativo-ate">
+                    </div>
+                    <div class="form-group">
+                        <label>Cidade</label>
+                        <input type="text" id="ass-cidade" placeholder="Ex: Niterói">
+                    </div>
+                    <div class="form-group">
+                        <label>Estado (UF)</label>
+                        <input type="text" id="ass-estado" maxlength="2" placeholder="Ex: RJ">
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin-top:0.5rem;">
+                    <label>Projetos Contratados</label>
+                    <div id="ass-projetos-checks" class="checkbox-grid"></div>
+                </div>
+
+                <div class="form-group">
+                    <label>Observações</label>
+                    <textarea id="ass-obs" rows="2"></textarea>
+                </div>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-ghost" onclick="closeModal('modal-assinante')">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Salvar Assinante</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: REGISTRAR PAGAMENTO -->
+    <div id="modal-pagamento" class="modal-backdrop hidden">
+        <div class="modal" style="max-width:440px;">
+            <div class="modal-header">
+                <h3>Registrar Pagamento</h3>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('modal-pagamento')">Fechar</button>
+            </div>
+            <form id="form-pagamento">
+                <input type="hidden" id="pgto-ass-id">
+                <p id="pgto-ass-nome" style="margin-bottom:1rem; font-weight:600; color:var(--gold);"></p>
+                <div class="form-group">
+                    <label>Data do Pagamento *</label>
+                    <input type="date" id="pgto-data" required>
+                </div>
+                <div class="form-group">
+                    <label>Novo Prazo (Acesso Ativo Até) *</label>
+                    <input type="date" id="pgto-ativo-ate" required>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-ghost" onclick="closeModal('modal-pagamento')">Cancelar</button>
+                    <button type="submit" class="btn btn-success">Confirmar Pagamento</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: EQUIPE DO ASSINANTE -->
+    <div id="modal-equipe-ass" class="modal-backdrop hidden">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="eq-ass-title">Equipe do Assinante</h3>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('modal-equipe-ass')">Fechar</button>
+            </div>
+
+            <form id="form-novo-usuario-ass" style="margin-bottom:1.25rem; padding-bottom:1rem; border-bottom:1px solid var(--border);">
+                <input type="hidden" id="eq-ass-id">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Nome do Usuário *</label>
+                        <input type="text" id="eq-u-nome" required>
+                    </div>
+                    <div class="form-group">
+                        <label>E-mail *</label>
+                        <input type="email" id="eq-u-email" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Projeto *</label>
+                        <select id="eq-u-projeto" required></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Cidade / UF</label>
+                        <div style="display:flex; gap:0.4rem;">
+                            <input type="text" id="eq-u-cidade" placeholder="Cidade">
+                            <input type="text" id="eq-u-estado" maxlength="2" placeholder="UF" style="width:70px;">
+                        </div>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-sm">+ Adicionar Usuário à Equipe</button>
+            </form>
+
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Nome</th>
+                            <th>E-mail</th>
+                            <th>Projeto</th>
+                            <th>Região</th>
+                            <th>Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbody-equipe-ass"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: NOVO MEMBRO DA MINHA EQUIPE (/corp) -->
+    <div id="modal-membro" class="modal-backdrop hidden">
+        <div class="modal" style="max-width:460px;">
+            <div class="modal-header">
+                <h3>Novo Membro da Equipe Corp</h3>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="closeModal('modal-membro')">Fechar</button>
+            </div>
+            <form id="form-membro">
+                <div class="form-group">
+                    <label>Nome *</label>
+                    <input type="text" id="mem-nome" required>
+                </div>
+                <div class="form-group">
+                    <label>E-mail *</label>
+                    <input type="email" id="mem-email" required>
+                </div>
+                <div class="form-group">
+                    <label>Senha Inicial (mínimo 6 caracteres) *</label>
+                    <input type="password" id="mem-senha" required minlength="6">
+                </div>
+                <div class="form-group">
+                    <label>Perfil *</label>
+                    <select id="mem-perfil">
+                        <option value="suporte">Suporte / Operacional</option>
+                        <option value="master">Master (Acesso Total)</option>
+                    </select>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-ghost" onclick="closeModal('modal-membro')">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Cadastrar Membro</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // CONFIGURAÇÃO DO SUPABASE
+        // =========================================================================
+        const SUPABASE_URL = 'https://vlnzhrhzzhbzdvhmsuap.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_fmqGGaxEPBatRTMzL5sTnw_FWrgvqr6';
+
+        const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // Estado global
+        let currentMember = null;
+        let projetos = [];
+        let assinantes = [];
+        let assinantesProjetos = [];
+        let usuariosEquipe = [];
+        let logsAcesso = [];
+        let equipeCorp = [];
+
+        // =========================================================================
+        // UTILITÁRIOS PT-BR
+        // =========================================================================
+        function fmtDate(isoDate) {
+            if (!isoDate) return '-';
+            const parts = String(isoDate).slice(0, 10).split('-');
+            if (parts.length !== 3) return isoDate;
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+
+        function fmtDateTime(isoTs) {
+            if (!isoTs) return '-';
+            const d = new Date(isoTs);
+            if (isNaN(d.getTime())) return '-';
+            return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function todayISO() {
+            const d = new Date();
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function addDaysISO(baseISO, days) {
+            const parts = baseISO.split('-').map(Number);
+            const d = new Date(parts[0], parts[1] - 1, parts[2]);
+            d.setDate(d.getDate() + days);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function daysUntil(isoDate) {
+            if (!isoDate) return null;
+            const today = todayISO().split('-').map(Number);
+            const target = isoDate.slice(0, 10).split('-').map(Number);
+            const d1 = new Date(today[0], today[1] - 1, today[2]);
+            const d2 = new Date(target[0], target[1] - 1, target[2]);
+            return Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+        }
+
+        function showAuthAlert(msg, type = 'error') {
+            const el = document.getElementById('auth-alert');
+            el.textContent = msg;
+            el.className = `alert alert-${type}`;
+            el.classList.remove('hidden');
+        }
+
+        function hideAuthAlert() {
+            document.getElementById('auth-alert').classList.add('hidden');
+        }
+
+        function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+        // =========================================================================
+        // AUTENTICAÇÃO E TRAVA DE 3 TENTATIVAS
+        // =========================================================================
+        async function initAuth() {
+            db.auth.onAuthStateChange((event) => {
+                if (event === 'PASSWORD_RECOVERY') {
+                    document.getElementById('login-form').classList.add('hidden');
+                    document.getElementById('recovery-form').classList.remove('hidden');
+                    showAuthAlert('Defina sua nova senha abaixo para liberar o acesso.', 'warning');
+                }
+            });
+
+            const { data: { session } } = await db.auth.getSession();
+            if (session && !window.location.hash.includes('type=recovery')) {
+                await loadAuthorizedApp(session.user);
+            }
+        }
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            hideAuthAlert();
+            const email = document.getElementById('login-email').value.trim().toLowerCase();
+            const password = document.getElementById('login-password').value;
+            const btn = document.getElementById('btn-login');
+            btn.disabled = true;
+            btn.textContent = 'Verificando...';
+
+            try {
+                // 1. Verifica status de bloqueio antes de autenticar
+                const { data: status, error: stErr } = await db.rpc('corp_check_login_status', { p_email: email });
+                if (stErr) throw stErr;
+
+                if (status && status.existe && !status.ativo) {
+                    showAuthAlert('Seu acesso está desativado. Contate o administrador Master.');
+                    return;
+                }
+
+                if (status && status.bloqueado) {
+                    showAuthAlert('Acesso bloqueado após 3 tentativas incorretas. Verifique seu e-mail para recriar a senha ou contate o Master.', 'warning');
+                    return;
+                }
+
+                // 2. Tenta autenticar no Supabase Auth
+                const { data, error } = await db.auth.signInWithPassword({ email, password });
+
+                if (error) {
+                    if (status && status.existe) {
+                        const { data: failRes } = await db.rpc('corp_register_login_fail', { p_email: email });
+                        if (failRes && failRes.bloqueado) {
+                            await db.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
+                            showAuthAlert('3ª tentativa incorreta! Seu acesso foi bloqueado e enviamos um e-mail para recriar sua senha.', 'error');
+                        } else {
+                            const restam = 3 - (failRes ? failRes.tentativas : 1);
+                            showAuthAlert(`Senha incorreta. Restam ${restam} tentativa(s) antes do bloqueio.`);
+                        }
+                    } else {
+                        showAuthAlert('E-mail ou senha inválidos.');
+                    }
+                    return;
+                }
+
+                // 3. Login OK -> zera tentativas e carrega painel
+                await db.rpc('corp_reset_login_attempts');
+                await loadAuthorizedApp(data.user);
+
+            } catch (err) {
+                showAuthAlert('Erro ao conectar: ' + (err.message || err));
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Entrar no Painel';
+            }
+        });
+
+        document.getElementById('btn-forgot').addEventListener('click', async () => {
+            const email = document.getElementById('login-email').value.trim().toLowerCase();
+            if (!email) {
+                showAuthAlert('Informe seu e-mail acima antes de solicitar a redefinição de senha.', 'warning');
+                return;
+            }
+            const { error } = await db.auth.resetPasswordForEmail(email, {
+                redirectTo: window.location.origin + window.location.pathname
+            });
+            if (error) {
+                showAuthAlert('Erro ao enviar e-mail: ' + error.message);
+            } else {
+                showAuthAlert('E-mail de redefinição enviado! Verifique sua caixa de entrada.', 'success');
+            }
+        });
+
+        document.getElementById('recovery-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const p1 = document.getElementById('new-password').value;
+            const p2 = document.getElementById('confirm-password').value;
+            if (p1 !== p2) {
+                showAuthAlert('As senhas não conferem.');
+                return;
+            }
+            const { data, error } = await db.auth.updateUser({ password: p1 });
+            if (error) {
+                showAuthAlert('Erro ao atualizar senha: ' + error.message);
+                return;
+            }
+            await db.rpc('corp_reset_login_attempts');
+            document.getElementById('recovery-form').classList.add('hidden');
+            document.getElementById('login-form').classList.remove('hidden');
+            await loadAuthorizedApp(data.user);
+        });
+
+        async function loadAuthorizedApp(user) {
+            const { data: member, error } = await db
+                .from('corp_equipe')
+                .select('*')
+                .eq('id', user.id)
+                .single();
+
+            if (error || !member || !member.ativo || member.bloqueado) {
+                await db.auth.signOut();
+                showAuthAlert('Usuário sem permissão ativa para o Boonus Corp.');
+                return;
+            }
+
+            currentMember = member;
+            document.getElementById('current-user-label').innerHTML =
+                `<strong>${member.nome}</strong> <span class="badge b-${member.perfil}">${member.perfil}</span>`;
+
+            if (member.perfil === 'master') {
+                document.getElementById('btn-novo-membro').classList.remove('hidden');
+            }
+
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('app-screen').classList.remove('hidden');
+            await loadAllData();
+        }
+
+        document.getElementById('btn-logout').addEventListener('click', async () => {
+            await db.auth.signOut();
+            location.reload();
+        });
+
+        document.getElementById('btn-refresh').addEventListener('click', loadAllData);
+
+        // =========================================================================
+        // NAVEGAÇÃO DE ABAS
+        // =========================================================================
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                const target = btn.dataset.tab;
+                ['dashboard', 'assinantes', 'acessos', 'equipe'].forEach(t => {
+                    document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== target);
+                });
+            });
+        });
+
+        // =========================================================================
+        // CARREGAMENTO DE DADOS
+        // =========================================================================
+        async function loadAllData() {
+            const [pRes, aRes, apRes, uRes, lRes, eRes] = await Promise.all([
+                db.from('corp_projetos').select('*').order('nome'),
+                db.from('corp_assinantes').select('*').order('criado_em', { ascending: false }),
+                db.from('corp_assinantes_projetos').select('*'),
+                db.from('corp_usuarios_equipe').select('*').order('criado_em', { ascending: false }),
+                db.from('corp_logs_acesso').select('*').order('criado_em', { ascending: false }).limit(500),
+                db.from('corp_equipe').select('*').order('nome')
+            ]);
+
+            projetos = pRes.data || [];
+            assinantes = aRes.data || [];
+            assinantesProjetos = apRes.data || [];
+            usuariosEquipe = uRes.data || [];
+            logsAcesso = lRes.data || [];
+            equipeCorp = eRes.data || [];
+
+            populateProjetoSelects();
+            renderDashboard();
+            renderAssinantes();
+            renderAcessos();
+            renderEquipeCorp();
+        }
+
+        function populateProjetoSelects() {
+            const selLog = document.getElementById('filtro-log-projeto');
+            const currentVal = selLog.value;
+            selLog.innerHTML = '<option value="">Todos os projetos</option>' +
+                projetos.map(p => `<option value="${p.id}">${p.nome}</option>`).join('');
+            selLog.value = currentVal;
+
+            const selEq = document.getElementById('eq-u-projeto');
+            selEq.innerHTML = projetos.map(p => `<option value="${p.id}">${p.nome}</option>`).join('');
+        }
+
+        // =========================================================================
+        // RENDER: DASHBOARD
+        // =========================================================================
+        function renderDashboard() {
+            let ativos = 0, degustacao = 0, vencendo = 0, vencidos = 0;
+
+            assinantes.forEach(a => {
+                const dias = daysUntil(a.acesso_ativo_ate);
+                if (a.status === 'ativo') ativos++;
+                if (a.status === 'degustacao') degustacao++;
+                if (a.status === 'inadimplente' || (dias !== null && dias < 0 && a.status !== 'cancelado')) vencidos++;
+                if (dias !== null && dias >= 0 && dias <= 7 && a.status !== 'cancelado') vencendo++;
+            });
+
+            const hoje = todayISO();
+            const visitantes = logsAcesso.filter(l => l.tipo === 'visitante');
+            const visitantesHoje = visitantes.filter(l => (l.criado_em || '').slice(0, 10) === hoje);
+
+            document.getElementById('kpi-ativos').textContent = ativos;
+            document.getElementById('kpi-degustacao').textContent = degustacao;
+            document.getElementById('kpi-vencendo').textContent = vencendo;
+            document.getElementById('kpi-vencidos').textContent = vencidos;
+            document.getElementById('kpi-usuarios').textContent = usuariosEquipe.length;
+            document.getElementById('kpi-visitantes').textContent = visitantes.length;
+            document.getElementById('kpi-visitantes-hoje').textContent = `${visitantesHoje.length} hoje`;
+
+            // Ranking por Projeto
+            const mapProj = {};
+            logsAcesso.forEach(l => {
+                const k = l.projeto_id || 'portal';
+                mapProj[k] = (mapProj[k] || 0) + 1;
+            });
+            renderBarChart('chart-projetos', mapProj);
+
+            // Ranking por Região (UF)
+            const mapUF = {};
+            logsAcesso.forEach(l => {
+                const k = (l.estado || 'Não identificada').toUpperCase();
+                mapUF[k] = (mapUF[k] || 0) + 1;
+            });
+            renderBarChart('chart-regioes', mapUF);
+        }
+
+        function renderBarChart(containerId, countsMap) {
+            const el = document.getElementById(containerId);
+            const entries = Object.entries(countsMap).sort((a, b) => b[1] - a[1]).slice(0, 8);
+            if (!entries.length) {
+                el.innerHTML = '<div class="empty-state">Sem acessos registrados ainda.</div>';
+                return;
+            }
+            const max = entries[0][1] || 1;
+            el.innerHTML = entries.map(([label, val]) => `
+                <div class="bar-item">
+                    <div class="bar-head"><span>${label}</span><strong>${val}</strong></div>
+                    <div class="bar-track"><div class="bar-fill" style="width:${Math.round((val / max) * 100)}%"></div></div>
+                </div>
+            `).join('');
+        }
+
+        // =========================================================================
+        // RENDER & AÇÕES: ASSINANTES
+        // =========================================================================
+        function renderAssinantes() {
+            const busca = document.getElementById('filtro-ass-busca').value.trim().toLowerCase();
+            const fStatus = document.getElementById('filtro-ass-status').value;
+
+            const filtrados = assinantes.filter(a => {
+                const texto = `${a.nome} ${a.empresa || ''} ${a.email} ${a.cidade || ''} ${a.estado || ''}`.toLowerCase();
+                if (busca && !texto.includes(busca)) return false;
+                if (fStatus === 'vencendo') {
+                    const d = daysUntil(a.acesso_ativo_ate);
+                    return d !== null && d >= 0 && d <= 7 && a.status !== 'cancelado';
+                }
+                if (fStatus && a.status !== fStatus) return false;
+                return true;
+            });
+
+            const tbody = document.getElementById('tbody-assinantes');
+            if (!filtrados.length) {
+                tbody.innerHTML = '<tr><td colspan="8" class="empty-state">Nenhum assinante encontrado.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filtrados.map(a => {
+                const qtdUsers = usuariosEquipe.filter(u => u.assinante_id === a.id).length;
+                const dias = daysUntil(a.acesso_ativo_ate);
+                let prazoInfo = fmtDate(a.acesso_ativo_ate);
+                if (dias !== null && dias < 0 && a.status !== 'cancelado') {
+                    prazoInfo += ` <span style="color:var(--danger);font-size:0.75rem;">(vencido)</span>`;
+                } else if (dias !== null && dias <= 7 && a.status !== 'cancelado') {
+                    prazoInfo += ` <span style="color:var(--warning);font-size:0.75rem;">(${dias}d)</span>`;
+                }
+                const regiao = [a.cidade, a.estado].filter(Boolean).join(' / ') || '-';
+
+                return `
+                    <tr>
+                        <td>
+                            <strong>${a.nome}</strong><br>
+                            <span style="color:var(--muted);font-size:0.78rem;">${a.empresa ? a.empresa + ' • ' : ''}${a.email}</span>
+                        </td>
+                        <td><span class="badge b-${a.status}">${a.status}</span></td>
+                        <td>${fmtDate(a.data_inicio)}</td>
+                        <td>${fmtDate(a.data_ultimo_pagamento)}</td>
+                        <td>${prazoInfo}</td>
+                        <td>${regiao}</td>
+                        <td><strong>${qtdUsers}</strong> usuário(s)</td>
+                        <td>
+                            <div class="actions-cell">
+                                <button class="btn btn-success btn-sm" onclick="openPagamento('${a.id}')">Pgto</button>
+                                <button class="btn btn-ghost btn-sm" onclick="openEquipeAssinante('${a.id}')">Equipe</button>
+                                <button class="btn btn-ghost btn-sm" onclick="openEditAssinante('${a.id}')">Editar</button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        document.getElementById('filtro-ass-busca').addEventListener('input', renderAssinantes);
+        document.getElementById('filtro-ass-status').addEventListener('change', renderAssinantes);
+
+        document.getElementById('btn-novo-assinante').addEventListener('click', () => {
+            document.getElementById('modal-ass-title').textContent = 'Novo Assinante';
+            document.getElementById('form-assinante').reset();
+            document.getElementById('ass-id').value = '';
+            document.getElementById('ass-inicio').value = todayISO();
+            document.getElementById('ass-ativo-ate').value = addDaysISO(todayISO(), 15);
+            renderProjetoChecks([]);
+            openModal('modal-assinante');
+        });
+
+        function renderProjetoChecks(selectedIds) {
+            const el = document.getElementById('ass-projetos-checks');
+            el.innerHTML = projetos.map(p => `
+                <label class="check-card">
+                    <input type="checkbox" name="ass-proj" value="${p.id}" ${selectedIds.includes(p.id) ? 'checked' : ''}>
+                    <span>${p.nome}</span>
+                </label>
+            `).join('');
+        }
+
+        window.openEditAssinante = function(id) {
+            const a = assinantes.find(x => x.id === id);
+            if (!a) return;
+            document.getElementById('modal-ass-title').textContent = 'Editar Assinante';
+            document.getElementById('ass-id').value = a.id;
+            document.getElementById('ass-nome').value = a.nome || '';
+            document.getElementById('ass-empresa').value = a.empresa || '';
+            document.getElementById('ass-email').value = a.email || '';
+            document.getElementById('ass-telefone').value = a.telefone || '';
+            document.getElementById('ass-status').value = a.status || 'degustacao';
+            document.getElementById('ass-inicio').value = a.data_inicio || '';
+            document.getElementById('ass-pgto').value = a.data_ultimo_pagamento || '';
+            document.getElementById('ass-ativo-ate').value = a.acesso_ativo_ate || '';
+            document.getElementById('ass-cidade').value = a.cidade || '';
+            document.getElementById('ass-estado').value = a.estado || '';
+            document.getElementById('ass-obs').value = a.observacoes || '';
+
+            const vinculos = assinantesProjetos.filter(v => v.assinante_id === id).map(v => v.projeto_id);
+            renderProjetoChecks(vinculos);
+            openModal('modal-assinante');
+        };
+
+        document.getElementById('form-assinante').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('ass-id').value;
+            const payload = {
+                nome: document.getElementById('ass-nome').value.trim(),
+                empresa: document.getElementById('ass-empresa').value.trim() || null,
+                email: document.getElementById('ass-email').value.trim().toLowerCase(),
+                telefone: document.getElementById('ass-telefone').value.trim() || null,
+                status: document.getElementById('ass-status').value,
+                data_inicio: document.getElementById('ass-inicio').value || todayISO(),
+                data_ultimo_pagamento: document.getElementById('ass-pgto').value || null,
+                acesso_ativo_ate: document.getElementById('ass-ativo-ate').value || null,
+                cidade: document.getElementById('ass-cidade').value.trim() || null,
+                estado: document.getElementById('ass-estado').value.trim().toUpperCase() || null,
+                observacoes: document.getElementById('ass-obs').value.trim() || null,
+                atualizado_em: new Date().toISOString()
+            };
+
+            let savedId = id;
+            if (id) {
+                const { error } = await db.from('corp_assinantes').update(payload).eq('id', id);
+                if (error) return alert('Erro ao atualizar: ' + error.message);
+            } else {
+                const { data, error } = await db.from('corp_assinantes').insert(payload).select('id').single();
+                if (error) return alert('Erro ao cadastrar: ' + error.message);
+                savedId = data.id;
+            }
+
+            // Atualiza projetos contratados
+            const selecionados = Array.from(document.querySelectorAll('input[name="ass-proj"]:checked')).map(c => c.value);
+            await db.from('corp_assinantes_projetos').delete().eq('assinante_id', savedId);
+            if (selecionados.length) {
+                await db.from('corp_assinantes_projetos').insert(
+                    selecionados.map(pid => ({ assinante_id: savedId, projeto_id: pid }))
+                );
+            }
+
+            closeModal('modal-assinante');
+            await loadAllData();
+        });
+
+        // REGISTRAR PAGAMENTO
+        window.openPagamento = function(id) {
+            const a = assinantes.find(x => x.id === id);
+            if (!a) return;
+            document.getElementById('pgto-ass-id').value = id;
+            document.getElementById('pgto-ass-nome').textContent = `${a.nome} (${a.email})`;
+            const hoje = todayISO();
+            document.getElementById('pgto-data').value = hoje;
+            const base = (a.acesso_ativo_ate && a.acesso_ativo_ate > hoje) ? a.acesso_ativo_ate : hoje;
+            document.getElementById('pgto-ativo-ate').value = addDaysISO(base, 30);
+            openModal('modal-pagamento');
+        };
+
+        document.getElementById('form-pagamento').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('pgto-ass-id').value;
+            const { error } = await db.from('corp_assinantes').update({
+                status: 'ativo',
+                data_ultimo_pagamento: document.getElementById('pgto-data').value,
+                acesso_ativo_ate: document.getElementById('pgto-ativo-ate').value,
+                atualizado_em: new Date().toISOString()
+            }).eq('id', id);
+
+            if (error) return alert('Erro ao registrar pagamento: ' + error.message);
+            closeModal('modal-pagamento');
+            await loadAllData();
+        });
+
+        // EQUIPE DO ASSINANTE
+        window.openEquipeAssinante = function(id) {
+            const a = assinantes.find(x => x.id === id);
+            if (!a) return;
+            document.getElementById('eq-ass-id').value = id;
+            document.getElementById('eq-ass-title').textContent = `Equipe de ${a.nome}`;
+            renderTabelaEquipeAssinante(id);
+            openModal('modal-equipe-ass');
+        };
+
+        function renderTabelaEquipeAssinante(assinanteId) {
+            const lista = usuariosEquipe.filter(u => u.assinante_id === assinanteId);
+            const tbody = document.getElementById('tbody-equipe-ass');
+            if (!lista.length) {
+                tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Nenhum usuário cadastrado para este assinante.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = lista.map(u => {
+                const proj = projetos.find(p => p.id === u.projeto_id)?.nome || u.projeto_id;
+                const reg = [u.cidade, u.estado].filter(Boolean).join(' / ') || '-';
+                return `
+                    <tr>
+                        <td><strong>${u.nome}</strong></td>
+                        <td>${u.email}</td>
+                        <td>${proj}</td>
+                        <td>${reg}</td>
+                        <td><button class="btn btn-danger btn-sm" onclick="removeUsuarioAss('${u.id}', '${assinanteId}')">Remover</button></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        document.getElementById('form-novo-usuario-ass').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const assinanteId = document.getElementById('eq-ass-id').value;
+            const { error } = await db.from('corp_usuarios_equipe').insert({
+                assinante_id: assinanteId,
+                nome: document.getElementById('eq-u-nome').value.trim(),
+                email: document.getElementById('eq-u-email').value.trim().toLowerCase(),
+                projeto_id: document.getElementById('eq-u-projeto').value,
+                cidade: document.getElementById('eq-u-cidade').value.trim() || null,
+                estado: document.getElementById('eq-u-estado').value.trim().toUpperCase() || null
+            });
+            if (error) return alert('Erro ao adicionar usuário: ' + error.message);
+            document.getElementById('form-novo-usuario-ass').reset();
+            document.getElementById('eq-ass-id').value = assinanteId;
+            await loadAllData();
+            renderTabelaEquipeAssinante(assinanteId);
+        });
+
+        window.removeUsuarioAss = async function(userId, assinanteId) {
+            if (!confirm('Remover este usuário da equipe do assinante?')) return;
+            const { error } = await db.from('corp_usuarios_equipe').delete().eq('id', userId);
+            if (error) return alert('Erro ao remover: ' + error.message);
+            await loadAllData();
+            renderTabelaEquipeAssinante(assinanteId);
+        };
+
+        // =========================================================================
+        // RENDER: ACESSOS & VISITANTES
+        // =========================================================================
+        function renderAcessos() {
+            const fTipo = document.getElementById('filtro-log-tipo').value;
+            const fProj = document.getElementById('filtro-log-projeto').value;
+            const fUf = document.getElementById('filtro-log-uf').value.trim().toUpperCase();
+
+            const filtrados = logsAcesso.filter(l => {
+                if (fTipo && l.tipo !== fTipo) return false;
+                if (fProj && l.projeto_id !== fProj) return false;
+                if (fUf && (l.estado || '').toUpperCase() !== fUf) return false;
+                return true;
+            });
+
+            const tbody = document.getElementById('tbody-acessos');
+            if (!filtrados.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Nenhum acesso registrado com os filtros atuais.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filtrados.map(l => {
+                const reg = [l.cidade, l.estado].filter(Boolean).join(' / ') || '-';
+                return `
+                    <tr>
+                        <td>${fmtDateTime(l.criado_em)}</td>
+                        <td><span class="badge b-${l.tipo === 'visitante' ? 'degustacao' : 'ativo'}">${l.tipo}</span></td>
+                        <td>${l.projeto_id || 'portal'} <span style="color:var(--muted);font-size:0.78rem;">${l.pagina || ''}</span></td>
+                        <td>${l.usuario_email || 'Visitante anônimo'}</td>
+                        <td>${reg}</td>
+                        <td>${l.dispositivo || '-'}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        document.getElementById('filtro-log-tipo').addEventListener('change', renderAcessos);
+        document.getElementById('filtro-log-projeto').addEventListener('change', renderAcessos);
+        document.getElementById('filtro-log-uf').addEventListener('input', renderAcessos);
+
+        // =========================================================================
+        // RENDER & AÇÕES: MINHA EQUIPE (/corp)
+        // =========================================================================
+        function renderEquipeCorp() {
+            const tbody = document.getElementById('tbody-equipe');
+            if (!equipeCorp.length) {
+                tbody.innerHTML = '<tr><td colspan="7" class="empty-state">Nenhum membro encontrado.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = equipeCorp.map(m => {
+                const stBadge = m.bloqueado
+                    ? '<span class="badge b-bloqueado">Bloqueado</span>'
+                    : (m.ativo ? '<span class="badge b-ativo">Ativo</span>' : '<span class="badge b-cancelado">Inativo</span>');
+
+                const unlockBtn = (currentMember?.perfil === 'master' && m.bloqueado)
+                    ? `<button class="btn btn-warning btn-sm" onclick="desbloquearMembro('${m.id}')">Desbloquear</button>`
+                    : '-';
+
+                return `
+                    <tr>
+                        <td><strong>${m.nome}</strong></td>
+                        <td>${m.email}</td>
+                        <td><span class="badge b-${m.perfil}">${m.perfil}</span></td>
+                        <td>${stBadge}</td>
+                        <td>${m.tentativas_login} / 3</td>
+                        <td>${fmtDateTime(m.ultimo_acesso)}</td>
+                        <td>${unlockBtn}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        document.getElementById('btn-novo-membro').addEventListener('click', () => {
+            document.getElementById('form-membro').reset();
+            openModal('modal-membro');
+        });
+
+        document.getElementById('form-membro').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const nome = document.getElementById('mem-nome').value.trim();
+            const email = document.getElementById('mem-email').value.trim().toLowerCase();
+            const password = document.getElementById('mem-senha').value;
+            const perfil = document.getElementById('mem-perfil').value;
+
+            // Cliente auxiliar sem persistência de sessão para não deslogar o Master
+            const tempClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+                auth: { persistSession: false, autoRefreshToken: false }
+            });
+
+            const { data: signData, error: signErr } = await tempClient.auth.signUp({ email, password });
+            if (signErr) return alert('Erro ao criar login do membro: ' + signErr.message);
+            if (!signData.user) return alert('Não foi possível obter o ID do novo usuário.');
+
+            const { error: insErr } = await db.from('corp_equipe').insert({
+                id: signData.user.id,
+                nome,
+                email,
+                perfil,
+                ativo: true
+            });
+
+            if (insErr) return alert('Login criado, mas erro ao vincular na equipe: ' + insErr.message);
+
+            closeModal('modal-membro');
+            alert('Membro cadastrado com sucesso!');
+            await loadAllData();
+        });
+
+        window.desbloquearMembro = async function(memberId) {
+            const { error } = await db.rpc('corp_unlock_member', { p_member_id: memberId });
+            if (error) return alert('Erro ao desbloquear: ' + error.message);
+            await loadAllData();
+        };
+
+        // Inicializa
+        initAuth();
+    </script>
+</body>
+</html>
