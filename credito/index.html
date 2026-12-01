@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=7" />
+  <link rel="stylesheet" href="style.css?v=8" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -25,7 +25,6 @@
         <p>Simulação financeira, marcação a valor presente e controle de carteira</p>
       </div>
 
-      <!-- Banner informativo exibido quando o usuário acessa via link de convite -->
       <div id="invite-welcome-banner" class="alert-info hidden">
         Você recebeu um convite de compartilhamento! Conclua seu cadastro abaixo com o e-mail convidado para acessar as operações.
       </div>
@@ -128,10 +127,16 @@
       </div>
     </header>
 
-    <!-- Navegação Principal: Carteira vs. Equipe -->
-    <nav class="main-nav-tabs">
-      <button type="button" class="main-nav-btn active" data-section="carteira">📊 Carteira de Operações</button>
-      <button type="button" class="main-nav-btn" data-section="equipe">👥 Equipe &amp; Compartilhamento</button>
+    <!-- Barra de Navegação Principal Estilizada (Carteira vs. Equipe) -->
+    <nav class="main-nav-bar" role="tablist">
+      <button type="button" class="main-nav-btn active" data-section="carteira">
+        <span class="nav-icon">📊</span>
+        <span>Carteira de Operações</span>
+      </button>
+      <button type="button" class="main-nav-btn" data-section="equipe">
+        <span class="nav-icon">👥</span>
+        <span>Equipe &amp; Compartilhamento</span>
+      </button>
     </nav>
 
     <!-- =================================================================== -->
@@ -164,15 +169,17 @@
       <section class="panel">
         <div class="panel-header">
           <div>
-            <div class="scope-switcher">
+            <div class="scope-switcher" role="group" aria-label="Filtro de propriedade das operações">
               <button type="button" class="scope-btn active" data-scope="MINHAS">
-                Minhas Operações <span id="count-minhas" class="count-pill">0</span>
+                <span>Minhas Operações</span>
+                <span id="count-minhas" class="count-pill">0</span>
               </button>
               <button type="button" class="scope-btn" data-scope="COMPARTILHADAS">
-                Compartilhadas Comigo <span id="count-compartilhadas" class="count-pill">0</span>
+                <span>Compartilhadas Comigo</span>
+                <span id="count-compartilhadas" class="count-pill">0</span>
               </button>
             </div>
-            <p class="panel-sub" style="margin-top:6px;">Clique em uma operação para abrir o cronograma completo, gerar PDF ou editar parcelas</p>
+            <p class="panel-sub" style="margin-top:8px;">Clique em uma operação para abrir o cronograma completo, gerar PDF ou editar parcelas</p>
           </div>
           <div class="panel-actions">
             <input type="text" id="search-op" class="search-input" placeholder="Filtrar por nome..." />
@@ -186,6 +193,7 @@
                 <th>Status</th>
                 <th>Data Início</th>
                 <th>Nome</th>
+                <th id="th-owner-col" class="hidden">Gestor / Proprietário</th>
                 <th>Indexador / Taxa</th>
                 <th class="text-right">R$ Principal</th>
                 <th class="text-right">R$ Parcela</th>
@@ -197,7 +205,7 @@
             </thead>
             <tbody id="operations-tbody">
               <tr>
-                <td colspan="10" class="empty-state">Carregando operações...</td>
+                <td colspan="11" class="empty-state">Carregando operações...</td>
               </tr>
             </tbody>
           </table>
@@ -215,7 +223,7 @@
           <div class="panel-header">
             <div>
               <h3>Convidar Membro para Equipe</h3>
-              <p class="panel-sub">Envie o convite por e-mail e defina o acesso por operação ao lado</p>
+              <p class="panel-sub">Cadastre o e-mail do convidado e defina ao lado o acesso por operação</p>
             </div>
           </div>
           <div class="panel-body-pad">
@@ -236,7 +244,7 @@
             <hr class="divider" />
 
             <h4 class="sub-section-title">Membros Convidados</h4>
-            <p class="panel-sub" style="margin-bottom:10px;">Selecione um membro abaixo para configurar quais operações ele pode consultar ou editar:</p>
+            <p class="panel-sub" style="margin-bottom:10px;">Clique sobre um membro abaixo para liberar ou alterar as permissões nas suas operações:</p>
             <div id="team-members-list" class="members-list">
               <div class="empty-state">Nenhum membro convidado ainda.</div>
             </div>
@@ -337,7 +345,6 @@
           </div>
         </div>
 
-        <!-- Preview Financeiro em Tempo Real antes de Salvar -->
         <div id="simulation-preview" class="simulation-box">
           <div class="sim-header">
             <strong>Resumo da Simulação (Tabela Price)</strong>
@@ -499,6 +506,6 @@
   <!-- ÁREA EXCLUSIVA PARA IMPRESSÃO / EXPORTAÇÃO PDF EXECUTIVA -->
   <section id="print-report-area" class="print-only"></section>
 
-  <script src="app.js?v=7"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>
