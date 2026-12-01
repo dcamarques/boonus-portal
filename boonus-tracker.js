@@ -8,6 +8,7 @@
         if (host.startsWith('tv.')) {
             return path.includes('agenda') ? 'agenda' : 'tv';
         }
+        if (path.startsWith('/tv')) return 'tv';
         if (path.startsWith('/credito')) return 'credito';
         if (path.startsWith('/mymoney')) return 'mymoney';
         if (path.startsWith('/agenda')) return 'agenda';
@@ -44,7 +45,7 @@
     async function sendLog({ tipo = 'visitante', email = null, projetoId = null } = {}) {
         try {
             const proj = projetoId || detectProject();
-            if (proj === 'corp') return; // Não rastreia acessos internos do /corp
+            if (proj === 'corp') return;
 
             const geo = await getGeo();
             const payload = {
@@ -72,14 +73,12 @@
         }
     }
 
-    // Evita duplicar o mesmo acesso de visitante se o usuário der F5 na mesma aba
     const pageKey = 'boonus_hit_' + window.location.hostname + window.location.pathname;
     if (!sessionStorage.getItem(pageKey)) {
         sessionStorage.setItem(pageKey, '1');
         sendLog({ tipo: 'visitante' });
     }
 
-    // Função disponível para os apps registrarem login de Assinante ou Usuário de Equipe
     window.BoonusTracker = {
         logAuth: function (tipo, email, projetoId) {
             const validTipo = (tipo === 'assinante' || tipo === 'usuario') ? tipo : 'usuario';
