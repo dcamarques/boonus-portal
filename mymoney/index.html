@@ -105,10 +105,20 @@
         const SUPABASE_KEY = 'sb_publishable_k4w2E4ur7xJR6qd575inBA_sJoXqHoN';
         const client = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-        // Verifica se o usuário já tem sessão ativa
+        // Verifica se o usuário já tem sessão ativa e valida no Boonus Corp
         async function checkSession() {
             const { data: { session } } = await client.auth.getSession();
-            if (session) { window.location.replace('dashboard.html'); }
+            if (session && session.user && session.user.email) {
+                if (window.BoonusTracker && typeof window.BoonusTracker.validarELogar === 'function') {
+                    const check = await window.BoonusTracker.validarELogar(session.user.email, 'mymoney');
+                    if (check && !check.permitido) {
+                        await client.auth.signOut();
+                        alert(check.motivo || "Acesso não liberado para este projeto.");
+                        return;
+                    }
+                }
+                window.location.replace('dashboard.html');
+            }
         }
 
         // Intercepta o evento de clicar no link do e-mail de recuperação
@@ -131,13 +141,36 @@
         }
 
         async function handleLogin(e) {
-            e.preventDefault(); const btn = document.getElementById('btn-login'); btn.innerText = "Entrando..."; btn.disabled = true;
+            e.preventDefault();
+            const btn = document.getElementById('btn-login');
+            btn.innerText = "Entrando...";
+            btn.disabled = true;
+
+            const email = document.getElementById('login-email').value.trim();
             const { error } = await client.auth.signInWithPassword({
-                email: document.getElementById('login-email').value.trim(),
+                email: email,
                 password: document.getElementById('login-password').value
             });
-            if (error) { alert("Erro ao entrar: Verifique suas credenciais."); btn.innerText = "Entrar"; btn.disabled = false; } 
-            else { window.location.replace('dashboard.html'); }
+
+            if (error) {
+                alert("Erro ao entrar: Verifique suas credenciais.");
+                btn.innerText = "Entrar";
+                btn.disabled = false;
+                return;
+            }
+
+            if (window.BoonusTracker && typeof window.BoonusTracker.validarELogar === 'function') {
+                const check = await window.BoonusTracker.validarELogar(email, 'mymoney');
+                if (check && !check.permitido) {
+                    await client.auth.signOut();
+                    alert(check.motivo || "Acesso não liberado para este projeto.");
+                    btn.innerText = "Entrar";
+                    btn.disabled = false;
+                    return;
+                }
+            }
+
+            window.location.replace('dashboard.html');
         }
 
         async function handleRegister(e) {
@@ -169,7 +202,7 @@
             else { alert("Senha atualizada com sucesso!"); window.location.replace('dashboard.html'); }
         }
 
-        checkSession();
+        window.addEventListener('DOMContentLoaded', checkSession);
     </script>
     <script src="https://boonus.app.br/boonus-tracker.js" defer></script>
 </body>
