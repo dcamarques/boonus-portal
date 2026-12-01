@@ -5,14 +5,15 @@
     function detectProject() {
         const host = window.location.hostname.toLowerCase();
         const path = window.location.pathname.toLowerCase();
-        if (host.startsWith('tv.')) {
-            return path.includes('agenda') ? 'agenda' : 'tv';
-        }
-        if (path.startsWith('/tv')) return 'tv';
+
+        if (path.includes('/agenda')) return 'agenda';
+        if (host.startsWith('tv.') || path.startsWith('/tv')) return 'tv';
+        if (path.startsWith('/app')) return 'app';
         if (path.startsWith('/credito')) return 'credito';
+        if (path.startsWith('/multiativos')) return 'multiativos';
         if (path.startsWith('/mymoney')) return 'mymoney';
-        if (path.startsWith('/agenda')) return 'agenda';
         if (path.startsWith('/corp')) return 'corp';
+
         return 'portal';
     }
 
@@ -42,7 +43,7 @@
         }
     }
 
-    async function sendLog({ tipo = 'visitante', email = null, projetoId = null } = {}) {
+    async function sendLog({ tipo = 'visitante', email = null, projetoId = null, assinanteId = null } = {}) {
         try {
             const proj = projetoId || detectProject();
             if (proj === 'corp') return;
@@ -52,6 +53,7 @@
                 tipo: tipo,
                 projeto_id: proj,
                 pagina: window.location.pathname || '/',
+                assinante_id: assinanteId || null,
                 usuario_email: email ? String(email).trim().toLowerCase() : null,
                 cidade: geo.cidade,
                 estado: geo.estado,
@@ -69,10 +71,11 @@
                 body: JSON.stringify(payload)
             });
         } catch (_) {
-            // Falha silenciosa para nunca impactar a experiência do usuário
+            // Falha silenciosa
         }
     }
 
+    // Registra visita anônima inicial (1x por aba)
     const pageKey = 'boonus_hit_' + window.location.hostname + window.location.pathname;
     if (!sessionStorage.getItem(pageKey)) {
         sessionStorage.setItem(pageKey, '1');
@@ -80,9 +83,44 @@
     }
 
     window.BoonusTracker = {
+        // Apenas registra o acesso autenticado (Nível 1)
         logAuth: function (tipo, email, projetoId) {
             const validTipo = (tipo === 'assinante' || tipo === 'usuario') ? tipo : 'usuario';
             sendLog({ tipo: validTipo, email: email, projetoId: projetoId || detectProject() });
+        },
+
+        // Valida assinatura/prazo + registra o acesso se aprovado (Nível 1 + Nível 2)
+        validarELogar: async function (email, projetoId) {
+            const proj = projetoId || detectProject();
+            try {
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/corp_validar_acesso`, {
+                    method: 'POST',
+                    headers: {
+                        'apikey': SUPABASE_KEY,
+                        'Authorization': `Bearer ${SUPABASE_KEY}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        p_email: String(email || '').trim().toLowerCase(),
+                        p_projeto_id: proj
+                    })
+                });
+
+                if (!res.ok) return { permitido: true, tipo: 'usuario', motivo: 'Fallback' };
+                const data = await res.json();
+
+                if (data && data.permitido) {
+                    sendLog({
+                        tipo: data.tipo || 'usuario',
+                        email: email,
+                        projetoId: proj,
+                        assinanteId: data.assinante_id || null
+                    });
+                }
+                return data;
+            } catch (_) {
+                return { permitido: true, tipo: 'usuario', motivo: 'Fallback' };
+            }
         }
     };
 })();
