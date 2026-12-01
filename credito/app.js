@@ -1,6 +1,6 @@
 /**
- * BOONUS CRÉDITO - MOTOR FINANCEIRO, IOF OFICIAL BANCÁRIO, PDF EXECUTIVO E SUPABASE
- * Arquitetura: Vanilla JS | Tabela Price c/ Carência Real | IOF Decreto 6.306/2007 | Curva Pro-Rata Die | RLS CRED_
+ * BOONUS CRÉDITO - MOTOR FINANCEIRO, EQUIPE, COMPARTILHAMENTO GRANULAR, PDF E SUPABASE
+ * Arquitetura: Vanilla JS | Tabela Price c/ Carência Real | IOF Decreto 6.306/2007 | RLS CRED_
  */
 
 const SUPABASE_URL = "https://vlnzhrhzzhbzdvhmsuap.supabase.co";
@@ -13,9 +13,13 @@ const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_
 const state = {
   user: null,
   operations: [],
+  sharedPermissionsMap: {}, // operacao_id -> { nivel_acesso, master_email }
+  currentScope: "MINHAS",   // "MINHAS" | "COMPARTILHADAS"
   currentOpId: null,
   isRecoveryMode: false,
-  // Índices oficiais BCB (valores padrão de segurança caso a API oscile, atualizados via fetch)
+  teamMembers: [],
+  selectedInviteId: null,
+  teamPermissions: [],
   indices: {
     cdiAnual: 14.65,
     cdiMensal: 1.1456,
@@ -206,6 +210,14 @@ function showToast(msg) {
   el.textContent = msg;
   container.appendChild(el);
   setTimeout(() => el.remove(), 4500);
+}
+
+function escapeHTML(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 // ============================================================================
@@ -582,17 +594,18 @@ function clearAuthAlerts() {
   });
 }
 
-document.querySelectorAll(".tab-btn").forEach(btn => {
-  btn.addEventListener("click", () => {
-    clearAuthAlerts();
-    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-
-    const tab = btn.dataset.tab;
-    document.getElementById("form-login").classList.toggle("hidden", tab !== "login");
-    document.getElementById("form-signup").classList.toggle("hidden", tab !== "signup");
-    document.getElementById("form-reset-password").classList.add("hidden");
+function switchAuthTab(tab) {
+  clearAuthAlerts();
+  document.querySelectorAll(".tab-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.tab === tab);
   });
+  document.getElementById("form-login").classList.toggle("hidden", tab !== "login");
+  document.getElementById("form-signup").classList.toggle("hidden", tab !== "signup");
+  document.getElementById("form-reset-password").classList.add("hidden");
+}
+
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => switchAuthTab(btn.dataset.tab));
 });
 
 document.querySelectorAll(".toggle-pass").forEach(btn => {
@@ -784,14 +797,45 @@ document.getElementById("btn-logout").addEventListener("click", async () => {
 });
 
 // ============================================================================
-// 5. CARREGAMENTO E RENDERIZAÇÃO DAS OPERAÇÕES DE CRÉDITO
+// 5. NAVEGAÇÃO PRINCIPAL (CARTEIRA VS. EQUIPE) E ESCOPO DE OPERAÇÕES
 // ============================================================================
+
+document.querySelectorAll(".main-nav-btn").forEach(btn => {
+  btn.addEventListener("click", async () => {
+    document.querySelectorAll(".main-nav-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+
+    const section = btn.dataset.section;
+    document.getElementById("section-carteira").classList.toggle("hidden", section !== "carteira");
+    document.getElementById("section-equipe").classList.toggle("hidden", section !== "equipe");
+
+    if (section === "equipe") {
+      await loadTeamSection();
+    }
+  });
+});
+
+document.querySelectorAll(".scope-btn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".scope-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    state.currentScope = btn.dataset.scope;
+    renderOperationsTable();
+  });
+});
 
 async function enterApp(user) {
   state.user = user;
   document.getElementById("auth-view").classList.add("hidden");
   document.getElementById("app-view").classList.remove("hidden");
   document.getElementById("user-display").textContent = user.email;
+
+  // Vincula automaticamente convites pendentes destinados ao e-mail deste usuário
+  try {
+    await supabaseClient.rpc("cred_vincular_convites_usuario");
+  } catch (_) {
+    // Ignora caso a função ainda não tenha sido criada no SQL
+  }
 
   await fetchOfficialBCBIndices();
   await loadOperations();
@@ -800,6 +844,25 @@ async function enterApp(user) {
 async function loadOperations() {
   const tbody = document.getElementById("operations-tbody");
   tbody.innerHTML = `<tr><td colspan="10" class="empty-state">Carregando operações...</td></tr>`;
+
+  // Busca permissões compartilhadas comigo (caso existam)
+  state.sharedPermissionsMap = {};
+  try {
+    const { data: sharedPerms } = await supabaseClient
+      .from("CRED_operacoes_permissoes")
+      .select("operacao_id, nivel_acesso, convidado_email, master_id")
+      .ilike("convidado_email", state.user.email);
+
+    if (sharedPerms) {
+      sharedPerms.forEach(sp => {
+        state.sharedPermissionsMap[sp.operacao_id] = {
+          nivel_acesso: sp.nivel_acesso
+        };
+      });
+    }
+  } catch (_) {
+    // Tabela de permissões opcional até rodar o SQL
+  }
 
   const { data: ops, error: opErr } = await supabaseClient
     .from("CRED_operacoes")
@@ -832,8 +895,28 @@ async function loadOperations() {
   state.operations = ops.map(op => {
     const parcelas = (allParcelas || []).filter(p => p.operacao_id === op.id);
     const metrics = computeOperationMetrics(op, parcelas);
-    return { ...op, parcelas, metrics };
+    const isOwner = op.user_id === state.user.id;
+    const sharedInfo = state.sharedPermissionsMap[op.id];
+    const accessLevel = isOwner ? "MASTER" : (sharedInfo ? sharedInfo.nivel_acesso : "CONSULTA");
+
+    return {
+      ...op,
+      isOwner,
+      accessLevel, // "MASTER" | "EDICAO" | "CONSULTA"
+      parcelas,
+      metrics
+    };
   });
+
+  // Se o usuário é convidado e ainda não tem operações próprias, muda automaticamente para "Compartilhadas Comigo"
+  const minhasCount = state.operations.filter(o => o.isOwner).length;
+  const compCount = state.operations.filter(o => !o.isOwner).length;
+  if (minhasCount === 0 && compCount > 0 && state.currentScope === "MINHAS") {
+    state.currentScope = "COMPARTILHADAS";
+    document.querySelectorAll(".scope-btn").forEach(b => {
+      b.classList.toggle("active", b.dataset.scope === "COMPARTILHADAS");
+    });
+  }
 
   renderOperationsTable();
 }
@@ -860,16 +943,24 @@ function renderOperationsTable() {
   const tbody = document.getElementById("operations-tbody");
   const filterText = document.getElementById("search-op").value.trim().toLowerCase();
 
-  const filtered = state.operations.filter(op =>
+  const minhasOps = state.operations.filter(op => op.isOwner);
+  const compartilhadasOps = state.operations.filter(op => !op.isOwner);
+
+  document.getElementById("count-minhas").textContent = String(minhasOps.length);
+  document.getElementById("count-compartilhadas").textContent = String(compartilhadasOps.length);
+
+  const scopeList = state.currentScope === "MINHAS" ? minhasOps : compartilhadasOps;
+  const filtered = scopeList.filter(op =>
     op.nome_operacao.toLowerCase().includes(filterText)
   );
 
+  // Atualiza KPIs com base na visão selecionada (Minhas ou Compartilhadas)
   let totalPrincipal = 0;
   let totalSaldoAtual = 0;
   let totalSaldoFinal = 0;
   let ativasCount = 0;
 
-  state.operations.forEach(op => {
+  scopeList.forEach(op => {
     totalPrincipal += Number(op.valor_principal || 0);
     totalSaldoAtual += op.metrics.saldoDevedorAtual;
     totalSaldoFinal += op.metrics.saldoDevedorFinal;
@@ -882,12 +973,10 @@ function renderOperationsTable() {
   document.getElementById("kpi-ativas").textContent = String(ativasCount);
 
   if (filtered.length === 0) {
-    tbody.innerHTML = `
-      <tr>
-        <td colspan="10" class="empty-state">
-          Nenhuma operação encontrada. Clique em <strong>+ Nova Operação</strong> para cadastrar.
-        </td>
-      </tr>`;
+    const emptyMsg = state.currentScope === "MINHAS"
+      ? `Nenhuma operação própria encontrada. Clique em <strong>+ Nova Operação</strong> para cadastrar.`
+      : `Nenhuma operação compartilhada com você até o momento.`;
+    tbody.innerHTML = `<tr><td colspan="10" class="empty-state">${emptyMsg}</td></tr>`;
     return;
   }
 
@@ -900,11 +989,15 @@ function renderOperationsTable() {
     const isPos = op.tipo_taxa !== "PREFIXADO";
     const projTag = isPos && m.status !== "Quitada" ? ` <small title="Considera projeção oficial BCB">*</small>` : "";
 
+    const permBadge = !op.isOwner
+      ? `<br><span class="shared-tag">${op.accessLevel === "EDICAO" ? "✏️ Pode Editar" : "👁️ Somente Consulta"}</span>`
+      : "";
+
     return `
       <tr class="clickable-row" data-op-id="${op.id}">
         <td><span class="status-badge ${statusClass}">${m.status}</span></td>
         <td>${formatDateBR(op.data_inicio)}</td>
-        <td><strong>${escapeHTML(op.nome_operacao)}</strong></td>
+        <td><strong>${escapeHTML(op.nome_operacao)}</strong>${permBadge}</td>
         <td>${formatIndexerLabel(op)}</td>
         <td class="text-right">${formatCurrency(op.valor_principal)}</td>
         <td class="text-right">${formatCurrency(m.valorParcelaReferencia)}</td>
@@ -923,16 +1016,308 @@ function renderOperationsTable() {
 
 document.getElementById("search-op").addEventListener("input", renderOperationsTable);
 
-function escapeHTML(str) {
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+// ============================================================================
+// 6. ABA EQUIPE: CONVIDAR USUÁRIOS E GERENCIAR PERMISSÕES GRANULARES
+// ============================================================================
+
+async function loadTeamSection() {
+  const listEl = document.getElementById("team-members-list");
+  listEl.innerHTML = `<div class="empty-state">Carregando membros da equipe...</div>`;
+
+  const { data: members, error } = await supabaseClient
+    .from("CRED_convites_equipe")
+    .select("*")
+    .eq("master_id", state.user.id)
+    .order("criado_em", { ascending: false });
+
+  if (error) {
+    listEl.innerHTML = `<div class="alert-box alert-error">Execute o script SQL de compartilhamento no Supabase para ativar a aba Equipe (${error.message}).</div>`;
+    return;
+  }
+
+  state.teamMembers = members || [];
+
+  const { data: perms } = await supabaseClient
+    .from("CRED_operacoes_permissoes")
+    .select("*")
+    .eq("master_id", state.user.id);
+
+  state.teamPermissions = perms || [];
+
+  renderTeamMembersList();
+  if (state.selectedInviteId) {
+    renderPermissionsTableForMember(state.selectedInviteId);
+  }
 }
 
+function getInviteLink(email) {
+  return `${REDIRECT_URL}?convite=${encodeURIComponent(email)}`;
+}
+
+function getMailtoInviteHref(member) {
+  const inviteUrl = getInviteLink(member.convidado_email);
+  const subject = encodeURIComponent("Convite de Acesso - Boonus Gestão de Crédito");
+  const body = encodeURIComponent(
+    `Olá ${member.convidado_nome},\n\n` +
+    `Você foi convidado(a) para acessar operações de crédito compartilhadas na plataforma Boonus Crédito.\n\n` +
+    `Para realizar seu cadastro e visualizar as operações compartilhadas, acesse o link abaixo:\n` +
+    `${inviteUrl}\n\n` +
+    `Importante: utilize este mesmo e-mail (${member.convidado_email}) ao fazer o seu Primeiro Acesso.`
+  );
+  return `mailto:${member.convidado_email}?subject=${subject}&body=${body}`;
+}
+
+function renderTeamMembersList() {
+  const listEl = document.getElementById("team-members-list");
+
+  if (state.teamMembers.length === 0) {
+    listEl.innerHTML = `<div class="empty-state">Nenhum membro convidado ainda.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = state.teamMembers.map(m => {
+    const isSelected = m.id === state.selectedInviteId;
+    const statusClass = m.status === "Ativo" ? "status-quitada" : "status-pendente";
+    const sharedCount = state.teamPermissions.filter(p => p.convite_id === m.id).length;
+
+    return `
+      <div class="member-card ${isSelected ? "selected" : ""}" data-member-id="${m.id}">
+        <div class="member-card-top">
+          <div>
+            <strong>${escapeHTML(m.convidado_nome)}</strong>
+            <small>${escapeHTML(m.convidado_email)}</small>
+          </div>
+          <span class="status-badge ${statusClass}">${m.status}</span>
+        </div>
+        <div style="font-size:0.75rem;color:#475569;">
+          Operações liberadas: <strong>${sharedCount}</strong>
+        </div>
+        <div class="member-actions">
+          <button type="button" class="btn btn-outline btn-xs btn-copy-invite" data-email="${escapeHTML(m.convidado_email)}">
+            📋 Copiar Link
+          </button>
+          <a href="${getMailtoInviteHref(m)}" class="btn btn-primary btn-xs" onclick="event.stopPropagation();">
+            ✉️ Enviar E-mail
+          </a>
+          <button type="button" class="btn btn-danger btn-xs btn-remove-member" data-id="${m.id}" data-nome="${escapeHTML(m.convidado_nome)}">
+            Remover
+          </button>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  listEl.querySelectorAll(".member-card").forEach(card => {
+    card.addEventListener("click", () => {
+      state.selectedInviteId = card.dataset.memberId;
+      renderTeamMembersList();
+      renderPermissionsTableForMember(state.selectedInviteId);
+    });
+  });
+
+  listEl.querySelectorAll(".btn-copy-invite").forEach(btn => {
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const link = getInviteLink(btn.dataset.email);
+      await navigator.clipboard.writeText(link);
+      showToast("Link de convite copiado! Envie ao convidado.");
+    });
+  });
+
+  listEl.querySelectorAll(".btn-remove-member").forEach(btn => {
+    btn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      if (!confirm(`Remover "${btn.dataset.nome}" da equipe e revogar todos os acessos dele?`)) return;
+      const { error } = await supabaseClient
+        .from("CRED_convites_equipe")
+        .delete()
+        .eq("id", btn.dataset.id);
+
+      if (error) {
+        showToast("Erro ao remover membro: " + error.message);
+        return;
+      }
+
+      if (state.selectedInviteId === btn.dataset.id) {
+        state.selectedInviteId = null;
+        document.getElementById("permissions-table-wrapper").classList.add("hidden");
+        document.getElementById("btn-save-permissions").classList.add("hidden");
+        document.getElementById("permissions-empty-state").classList.remove("hidden");
+      }
+
+      showToast("Membro removido da equipe.");
+      await loadTeamSection();
+    });
+  });
+}
+
+document.getElementById("form-invite-member").addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const nome = document.getElementById("invite-name").value.trim();
+  const email = document.getElementById("invite-email").value.trim().toLowerCase();
+
+  if (email === state.user.email.toLowerCase()) {
+    showToast("Você já é o proprietário Master desta conta.");
+    return;
+  }
+
+  const btn = document.getElementById("btn-send-invite");
+  btn.disabled = true;
+  btn.textContent = "Cadastrando...";
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("CRED_convites_equipe")
+      .upsert(
+        {
+          master_id: state.user.id,
+          master_email: state.user.email,
+          convidado_nome: nome,
+          convidado_email: email
+        },
+        { onConflict: "master_id,convidado_email" }
+      )
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    document.getElementById("form-invite-member").reset();
+    state.selectedInviteId = data.id;
+    showToast(`Convite registrado para ${nome}! Defina as operações permitidas ao lado.`);
+    await loadTeamSection();
+  } catch (err) {
+    showToast("Erro ao registrar convite: " + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "+ Cadastrar Convite e Gerar Link";
+  }
+});
+
+function renderPermissionsTableForMember(inviteId) {
+  const member = state.teamMembers.find(m => m.id === inviteId);
+  if (!member) return;
+
+  const emptyEl = document.getElementById("permissions-empty-state");
+  const wrapperEl = document.getElementById("permissions-table-wrapper");
+  const saveBtn = document.getElementById("btn-save-permissions");
+  const tbody = document.getElementById("permissions-tbody");
+
+  document.getElementById("perm-panel-title").textContent = `Permissões de ${member.convidado_nome}`;
+  document.getElementById("perm-panel-sub").textContent =
+    `E-mail: ${member.convidado_email} — Escolha para cada operação ativa se terá Consulta ou Edição`;
+
+  // Lista apenas operações próprias (Master) que estejam ativas / não quitadas
+  const activeOwnOps = state.operations.filter(
+    op => op.isOwner && op.metrics.status !== "Quitada"
+  );
+
+  if (activeOwnOps.length === 0) {
+    wrapperEl.classList.add("hidden");
+    saveBtn.classList.add("hidden");
+    emptyEl.textContent = "Você ainda não possui operações ativas cadastradas para compartilhar.";
+    emptyEl.classList.remove("hidden");
+    return;
+  }
+
+  emptyEl.classList.add("hidden");
+  wrapperEl.classList.remove("hidden");
+  saveBtn.classList.remove("hidden");
+
+  tbody.innerHTML = activeOwnOps.map(op => {
+    const existing = state.teamPermissions.find(
+      p => p.convite_id === member.id && p.operacao_id === op.id
+    );
+    const currentLevel = existing ? existing.nivel_acesso : "NENHUM";
+    const selectClass =
+      currentLevel === "CONSULTA" ? "perm-select perm-consulta" :
+      currentLevel === "EDICAO" ? "perm-select perm-edicao" : "perm-select";
+
+    return `
+      <tr>
+        <td><strong>${escapeHTML(op.nome_operacao)}</strong></td>
+        <td>${formatDateBR(op.data_inicio)}</td>
+        <td class="text-right">${formatCurrency(op.valor_principal)}</td>
+        <td class="text-right">
+          <select class="${selectClass}" data-op-id="${op.id}">
+            <option value="NENHUM" ${currentLevel === "NENHUM" ? "selected" : ""}>Sem Acesso</option>
+            <option value="CONSULTA" ${currentLevel === "CONSULTA" ? "selected" : ""}>👁️ Apenas Consulta</option>
+            <option value="EDICAO" ${currentLevel === "EDICAO" ? "selected" : ""}>✏️ Consulta e Edição</option>
+          </select>
+        </td>
+      </tr>
+    `;
+  }).join("");
+
+  tbody.querySelectorAll(".perm-select").forEach(sel => {
+    sel.addEventListener("change", () => {
+      sel.className =
+        sel.value === "CONSULTA" ? "perm-select perm-consulta" :
+        sel.value === "EDICAO" ? "perm-select perm-edicao" : "perm-select";
+    });
+  });
+}
+
+document.getElementById("btn-save-permissions").addEventListener("click", async () => {
+  const member = state.teamMembers.find(m => m.id === state.selectedInviteId);
+  if (!member) return;
+
+  const btn = document.getElementById("btn-save-permissions");
+  btn.disabled = true;
+  btn.textContent = "Salvando...";
+
+  try {
+    const selects = document.querySelectorAll("#permissions-tbody .perm-select");
+    const toUpsert = [];
+    const toDeleteOpIds = [];
+
+    selects.forEach(sel => {
+      const opId = sel.dataset.opId;
+      const val = sel.value;
+      if (val === "NENHUM") {
+        toDeleteOpIds.push(opId);
+      } else {
+        toUpsert.push({
+          operacao_id: opId,
+          master_id: state.user.id,
+          convite_id: member.id,
+          convidado_email: member.convidado_email,
+          convidado_user_id: member.convidado_user_id || null,
+          nivel_acesso: val,
+          atualizado_em: new Date().toISOString()
+        });
+      }
+    });
+
+    if (toDeleteOpIds.length > 0) {
+      const { error: delErr } = await supabaseClient
+        .from("CRED_operacoes_permissoes")
+        .delete()
+        .eq("convite_id", member.id)
+        .in("operacao_id", toDeleteOpIds);
+      if (delErr) throw delErr;
+    }
+
+    if (toUpsert.length > 0) {
+      const { error: upErr } = await supabaseClient
+        .from("CRED_operacoes_permissoes")
+        .upsert(toUpsert, { onConflict: "operacao_id,convidado_email" });
+      if (upErr) throw upErr;
+    }
+
+    showToast(`Permissões de ${member.convidado_nome} atualizadas com sucesso!`);
+    await loadTeamSection();
+  } catch (err) {
+    showToast("Erro ao salvar permissões: " + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Salvar Permissões";
+  }
+});
+
 // ============================================================================
-// 6. NOVA OPERAÇÃO (DATAS dd/mm/aaaa, +30 DIAS ÚTEIS, IOF OFICIAL E PREVIEW)
+// 7. NOVA OPERAÇÃO (DATAS dd/mm/aaaa, +30 DIAS ÚTEIS, IOF OFICIAL E PREVIEW)
 // ============================================================================
 
 const modalNewOp = document.getElementById("modal-new-op");
@@ -1058,7 +1443,6 @@ function updateSimulationPreview() {
   document.getElementById("sim-saldo-final").textContent = formatCurrency(saldoFinalTotal);
 }
 
-// Salvar Nova Operação no Supabase
 document.getElementById("form-new-op").addEventListener("submit", async (e) => {
   e.preventDefault();
 
@@ -1145,7 +1529,7 @@ document.getElementById("form-new-op").addEventListener("submit", async (e) => {
 });
 
 // ============================================================================
-// 7. DETALHES DA OPERAÇÃO, PDF EXECUTIVO E EDIÇÃO PARCELA A PARCELA
+// 8. DETALHES DA OPERAÇÃO, PDF EXECUTIVO E EDIÇÃO PARCELA A PARCELA
 // ============================================================================
 
 const modalDetails = document.getElementById("modal-op-details");
@@ -1156,10 +1540,19 @@ function openOperationDetails(opId) {
   const op = state.operations.find(o => o.id === opId);
   if (!op) return;
 
+  const canEdit = op.isOwner || op.accessLevel === "EDICAO";
+  const canDelete = op.isOwner;
+
+  document.getElementById("btn-delete-op").classList.toggle("hidden", !canDelete);
+  document.getElementById("th-edit-col").classList.toggle("hidden", !canEdit);
+
   const m = op.metrics;
   document.getElementById("detail-op-title").textContent = op.nome_operacao;
+  const accessSubtitle = !op.isOwner
+    ? ` | Acesso Compartilhado (${canEdit ? "Consulta e Edição" : "Somente Consulta"})`
+    : "";
   document.getElementById("detail-op-subtitle").textContent =
-    `Início: ${formatDateBR(op.data_inicio)} | ${formatIndexerLabel(op)} | ${m.totalParcelas} parcelas`;
+    `Início: ${formatDateBR(op.data_inicio)} | ${formatIndexerLabel(op)} | ${m.totalParcelas} parcelas${accessSubtitle}`;
 
   document.getElementById("det-principal").textContent = formatCurrency(op.valor_principal);
 
@@ -1238,6 +1631,14 @@ function openOperationDetails(opId) {
       `;
     }
 
+    const editColHtml = canEdit
+      ? `<td class="text-center">
+           <button type="button" class="icon-edit-btn" data-inst-id="${p.id}" title="Editar parcela ${p.numero_parcela}">
+             ✏️
+           </button>
+         </td>`
+      : "";
+
     return `
       <tr>
         <td class="text-center"><strong>${p.numero_parcela}</strong></td>
@@ -1247,11 +1648,7 @@ function openOperationDetails(opId) {
         <td>${p.data_pagamento ? formatDateBR(p.data_pagamento) : "-"}</td>
         <td class="text-center">${statusHtml}</td>
         <td class="text-right">${todayCellHtml}</td>
-        <td class="text-center">
-          <button type="button" class="icon-edit-btn" data-inst-id="${p.id}" title="Editar parcela ${p.numero_parcela}">
-            ✏️
-          </button>
-        </td>
+        ${editColHtml}
       </tr>
     `;
   }).join("");
@@ -1263,20 +1660,18 @@ function openOperationDetails(opId) {
       <td class="text-right">${formatCurrency(sumValorPago)}</td>
       <td colspan="2"></td>
       <td class="text-right text-gold" title="Igual ao Saldo Devedor Atual (Antecipação)">${formatCurrency(sumValorHoje)}</td>
-      <td></td>
+      ${canEdit ? "<td></td>" : ""}
     </tr>
   `;
 
-  tbody.querySelectorAll(".icon-edit-btn").forEach(btn => {
-    btn.addEventListener("click", () => openEditInstallmentModal(btn.dataset.instId));
-  });
+  if (canEdit) {
+    tbody.querySelectorAll(".icon-edit-btn").forEach(btn => {
+      btn.addEventListener("click", () => openEditInstallmentModal(btn.dataset.instId));
+    });
+  }
 
   modalDetails.classList.remove("hidden");
 }
-
-// ============================================================================
-// GERADOR DE EXTRATO EXECUTIVO EM PDF (JANELA DEDICADA + FALLBACK IMPRESSÃO)
-// ============================================================================
 
 function generateOperationPDF() {
   const op = state.operations.find(o => o.id === state.currentOpId);
@@ -1487,15 +1882,13 @@ function generateOperationPDF() {
     printWin.document.write(reportHtml);
     printWin.document.close();
   } else {
-    // Fallback caso o navegador bloqueie pop-ups
-    showToast("Pop-up bloqueado pelo navegador. Autorize pop-ups para gerar o PDF ou use Ctrl+P.");
+    showToast("Pop-up bloqueado pelo navegador. Autorize pop-ups para gerar o PDF.");
     const printArea = document.getElementById("print-report-area");
     printArea.innerHTML = reportHtml;
     window.print();
   }
 }
 
-// Vincula o evento tanto diretamente quanto por delegação global para nunca falhar
 document.addEventListener("click", (e) => {
   const pdfBtn = e.target.closest("#btn-export-pdf");
   if (pdfBtn) {
@@ -1788,7 +2181,7 @@ document.getElementById("form-edit-installment").addEventListener("submit", asyn
 
 document.getElementById("btn-delete-op").addEventListener("click", async () => {
   const op = state.operations.find(o => o.id === state.currentOpId);
-  if (!op) return;
+  if (!op || !op.isOwner) return;
   if (!confirm(`Deseja realmente excluir a operação "${op.nome_operacao}" e todas as suas parcelas?`)) return;
 
   const { error } = await supabaseClient
@@ -1813,7 +2206,7 @@ document.querySelectorAll("[data-close]").forEach(btn => {
 });
 
 // ============================================================================
-// 8. INICIALIZAÇÃO E LISTENER DE SESSÃO / RECUPERAÇÃO DE SENHA
+// 9. INICIALIZAÇÃO, DETECÇÃO DE CONVITE (?convite=) E RECUPERAÇÃO DE SENHA
 // ============================================================================
 
 supabaseClient.auth.onAuthStateChange(async (event, session) => {
@@ -1843,6 +2236,17 @@ supabaseClient.auth.onAuthStateChange(async (event, session) => {
 });
 
 (async function init() {
+  const params = new URLSearchParams(window.location.search);
+  const invitedEmail = params.get("convite");
+
+  if (invitedEmail) {
+    switchAuthTab("signup");
+    const signupEmailInput = document.getElementById("signup-email");
+    signupEmailInput.value = invitedEmail.trim().toLowerCase();
+    signupEmailInput.readOnly = true;
+    document.getElementById("invite-welcome-banner").classList.remove("hidden");
+  }
+
   const hash = window.location.hash || "";
   if (hash.includes("type=recovery")) {
     state.isRecoveryMode = true;
