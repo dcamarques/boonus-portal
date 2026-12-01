@@ -800,28 +800,48 @@ document.getElementById("btn-logout").addEventListener("click", async () => {
 // 5. NAVEGAÇÃO PRINCIPAL (CARTEIRA VS. EQUIPE) E ESCOPO DE OPERAÇÕES
 // ============================================================================
 
-document.querySelectorAll(".main-nav-btn").forEach(btn => {
-  btn.addEventListener("click", async () => {
-    document.querySelectorAll(".main-nav-btn").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-
-    const section = btn.dataset.section;
-    document.getElementById("section-carteira").classList.toggle("hidden", section !== "carteira");
-    document.getElementById("section-equipe").classList.toggle("hidden", section !== "equipe");
-
-    if (section === "equipe") {
-      await loadTeamSection();
-    }
+async function activateMainSection(section) {
+  document.querySelectorAll(".main-nav-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.section === section);
   });
-});
+  document.getElementById("section-carteira").classList.toggle("hidden", section !== "carteira");
+  document.getElementById("section-equipe").classList.toggle("hidden", section !== "equipe");
 
-document.querySelectorAll(".scope-btn").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".scope-btn").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-    state.currentScope = btn.dataset.scope;
-    renderOperationsTable();
+  if (section === "equipe") {
+    await loadTeamSection();
+  }
+}
+
+function activateOperationsScope(scope) {
+  state.currentScope = scope;
+  document.querySelectorAll(".scope-btn").forEach(b => {
+    b.classList.toggle("active", b.dataset.scope === scope);
   });
+  renderOperationsTable();
+}
+
+document.addEventListener("click", async (e) => {
+  const navBtn = e.target.closest(".main-nav-btn");
+  if (navBtn) {
+    e.preventDefault();
+    await activateMainSection(navBtn.dataset.section);
+    return;
+  }
+
+  const scopeBtn = e.target.closest(".scope-btn");
+  if (scopeBtn) {
+    e.preventDefault();
+    activateOperationsScope(scopeBtn.dataset.scope);
+    return;
+  }
+
+  const pdfBtn = e.target.closest("#btn-export-pdf");
+  if (pdfBtn) {
+    e.preventDefault();
+    e.stopPropagation();
+    generateOperationPDF();
+    return;
+  }
 });
 
 async function enterApp(user) {
@@ -830,7 +850,6 @@ async function enterApp(user) {
   document.getElementById("app-view").classList.remove("hidden");
   document.getElementById("user-display").textContent = user.email;
 
-  // Vincula automaticamente convites pendentes destinados ao e-mail deste usuário
   try {
     await supabaseClient.rpc("cred_vincular_convites_usuario");
   } catch (_) {
@@ -843,20 +862,22 @@ async function enterApp(user) {
 
 async function loadOperations() {
   const tbody = document.getElementById("operations-tbody");
-  tbody.innerHTML = `<tr><td colspan="10" class="empty-state">Carregando operações...</td></tr>`;
+  tbody.innerHTML = `<tr><td colspan="11" class="empty-state">Carregando operações...</td></tr>`;
 
-  // Busca permissões compartilhadas comigo (caso existam)
+  // Busca permissões compartilhadas comigo (incluindo e-mail do gestor Master)
   state.sharedPermissionsMap = {};
   try {
     const { data: sharedPerms } = await supabaseClient
       .from("CRED_operacoes_permissoes")
-      .select("operacao_id, nivel_acesso, convidado_email, master_id")
+      .select("operacao_id, nivel_acesso, convidado_email, CRED_convites_equipe(master_email)")
       .ilike("convidado_email", state.user.email);
 
     if (sharedPerms) {
       sharedPerms.forEach(sp => {
+        const masterMail = sp.CRED_convites_equipe ? sp.CRED_convites_equipe.master_email : "Gestor Master";
         state.sharedPermissionsMap[sp.operacao_id] = {
-          nivel_acesso: sp.nivel_acesso
+          nivel_acesso: sp.nivel_acesso,
+          master_email: masterMail
         };
       });
     }
@@ -895,20 +916,25 @@ async function loadOperations() {
   state.operations = ops.map(op => {
     const parcelas = (allParcelas || []).filter(p => p.operacao_id === op.id);
     const metrics = computeOperationMetrics(op, parcelas);
-    const isOwner = op.user_id === state.user.id;
+
+    // Se a operação está no mapa de compartilhadas comigo e não pertence ao meu user_id, é compartilhada;
+    // caso contrário, pertence ao próprio usuário Master logado.
     const sharedInfo = state.sharedPermissionsMap[op.id];
-    const accessLevel = isOwner ? "MASTER" : (sharedInfo ? sharedInfo.nivel_acesso : "CONSULTA");
+    const isSharedWithMe = Boolean(sharedInfo && op.user_id !== state.user.id);
+    const isOwner = !isSharedWithMe;
+    const accessLevel = isOwner ? "MASTER" : sharedInfo.nivel_acesso;
 
     return {
       ...op,
       isOwner,
       accessLevel, // "MASTER" | "EDICAO" | "CONSULTA"
+      masterEmail: isOwner ? state.user.email : (sharedInfo.master_email || "Gestor Master"),
       parcelas,
       metrics
     };
   });
 
-  // Se o usuário é convidado e ainda não tem operações próprias, muda automaticamente para "Compartilhadas Comigo"
+  // Se o usuário logado é apenas convidado (0 próprias e >=1 compartilhada), abre direto em "Compartilhadas Comigo"
   const minhasCount = state.operations.filter(o => o.isOwner).length;
   const compCount = state.operations.filter(o => !o.isOwner).length;
   if (minhasCount === 0 && compCount > 0 && state.currentScope === "MINHAS") {
@@ -949,9 +975,13 @@ function renderOperationsTable() {
   document.getElementById("count-minhas").textContent = String(minhasOps.length);
   document.getElementById("count-compartilhadas").textContent = String(compartilhadasOps.length);
 
-  const scopeList = state.currentScope === "MINHAS" ? minhasOps : compartilhadasOps;
+  const isSharedView = state.currentScope === "COMPARTILHADAS";
+  document.getElementById("th-owner-col").classList.toggle("hidden", !isSharedView);
+
+  const scopeList = isSharedView ? compartilhadasOps : minhasOps;
   const filtered = scopeList.filter(op =>
-    op.nome_operacao.toLowerCase().includes(filterText)
+    op.nome_operacao.toLowerCase().includes(filterText) ||
+    (op.masterEmail && op.masterEmail.toLowerCase().includes(filterText))
   );
 
   // Atualiza KPIs com base na visão selecionada (Minhas ou Compartilhadas)
@@ -972,11 +1002,13 @@ function renderOperationsTable() {
   document.getElementById("kpi-saldo-final").textContent = formatCurrency(totalSaldoFinal);
   document.getElementById("kpi-ativas").textContent = String(ativasCount);
 
+  const colSpanCount = isSharedView ? 11 : 10;
+
   if (filtered.length === 0) {
-    const emptyMsg = state.currentScope === "MINHAS"
+    const emptyMsg = !isSharedView
       ? `Nenhuma operação própria encontrada. Clique em <strong>+ Nova Operação</strong> para cadastrar.`
       : `Nenhuma operação compartilhada com você até o momento.`;
-    tbody.innerHTML = `<tr><td colspan="10" class="empty-state">${emptyMsg}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="${colSpanCount}" class="empty-state">${emptyMsg}</td></tr>`;
     return;
   }
 
@@ -993,11 +1025,16 @@ function renderOperationsTable() {
       ? `<br><span class="shared-tag">${op.accessLevel === "EDICAO" ? "✏️ Pode Editar" : "👁️ Somente Consulta"}</span>`
       : "";
 
+    const ownerColHtml = isSharedView
+      ? `<td><small style="color:#475569;font-weight:500;">${escapeHTML(op.masterEmail)}</small></td>`
+      : "";
+
     return `
       <tr class="clickable-row" data-op-id="${op.id}">
         <td><span class="status-badge ${statusClass}">${m.status}</span></td>
         <td>${formatDateBR(op.data_inicio)}</td>
         <td><strong>${escapeHTML(op.nome_operacao)}</strong>${permBadge}</td>
+        ${ownerColHtml}
         <td>${formatIndexerLabel(op)}</td>
         <td class="text-right">${formatCurrency(op.valor_principal)}</td>
         <td class="text-right">${formatCurrency(m.valorParcelaReferencia)}</td>
@@ -1208,7 +1245,6 @@ function renderPermissionsTableForMember(inviteId) {
   document.getElementById("perm-panel-sub").textContent =
     `E-mail: ${member.convidado_email} — Escolha para cada operação ativa se terá Consulta ou Edição`;
 
-  // Lista apenas operações próprias (Master) que estejam ativas / não quitadas
   const activeOwnOps = state.operations.filter(
     op => op.isOwner && op.metrics.status !== "Quitada"
   );
@@ -1549,7 +1585,7 @@ function openOperationDetails(opId) {
   const m = op.metrics;
   document.getElementById("detail-op-title").textContent = op.nome_operacao;
   const accessSubtitle = !op.isOwner
-    ? ` | Acesso Compartilhado (${canEdit ? "Consulta e Edição" : "Somente Consulta"})`
+    ? ` | Gestor: ${op.masterEmail} (${canEdit ? "Consulta e Edição" : "Somente Consulta"})`
     : "";
   document.getElementById("detail-op-subtitle").textContent =
     `Início: ${formatDateBR(op.data_inicio)} | ${formatIndexerLabel(op)} | ${m.totalParcelas} parcelas${accessSubtitle}`;
@@ -1888,15 +1924,6 @@ function generateOperationPDF() {
     window.print();
   }
 }
-
-document.addEventListener("click", (e) => {
-  const pdfBtn = e.target.closest("#btn-export-pdf");
-  if (pdfBtn) {
-    e.preventDefault();
-    e.stopPropagation();
-    generateOperationPDF();
-  }
-});
 
 // ============================================================================
 // EDIÇÃO DE PARCELA INDIVIDUAL E RECÁLCULO FUTURO
