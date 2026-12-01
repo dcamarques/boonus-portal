@@ -130,6 +130,23 @@
                 const { data: authData, error: authError } = await supabaseClient.auth.signInWithPassword({ email, password });
                 if (authError) throw authError;
 
+                // 1.5 Validação de assinatura e registro de acesso no Boonus Corp
+                if (window.BoonusTracker && typeof window.BoonusTracker.validarELogar === 'function') {
+                    const check = await window.BoonusTracker.validarELogar(email, 'app');
+                    if (check && !check.permitido) {
+                        await supabaseClient.auth.signOut();
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Acesso não liberado',
+                            text: check.motivo || 'Assinatura inativa ou expirada para este módulo.',
+                            background: '#111',
+                            color: '#fff',
+                            confirmButtonColor: '#ff4444'
+                        });
+                        return;
+                    }
+                }
+
                 const user = authData.user;
 
                 // 2. Identificação da Hierarquia (Nível de Acesso)
