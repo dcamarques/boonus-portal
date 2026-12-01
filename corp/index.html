@@ -248,8 +248,59 @@
 
         .filters input, .filters select {
             width: auto;
-            min-width: 170px;
+            min-width: 160px;
             flex: 1;
+        }
+
+        /* BARRA DE NAVEGAÇÃO DE PERÍODO (ACESSOS) */
+        .period-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            background: #0f172a;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0.75rem 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .period-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.45rem;
+        }
+
+        .period-nav input[type="date"],
+        .period-nav input[type="month"] {
+            width: auto;
+            padding: 0.4rem 0.65rem;
+            font-size: 0.85rem;
+        }
+
+        .view-toggle {
+            display: inline-flex;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .view-toggle button {
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            padding: 0.4rem 0.75rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .view-toggle button.active {
+            background: var(--accent);
+            color: #fff;
         }
 
         /* TABLES */
@@ -472,7 +523,7 @@
                         <div class="kpi-sub">Cadastrados por assinantes</div>
                     </div>
                     <div class="kpi-card">
-                        <div class="kpi-label">Visitantes (Total)</div>
+                        <div class="kpi-label">Acessos (Total Geral)</div>
                         <div class="kpi-value" id="kpi-visitantes">0</div>
                         <div class="kpi-sub" id="kpi-visitantes-hoje">0 hoje</div>
                     </div>
@@ -481,7 +532,7 @@
                 <div class="two-col">
                     <div class="panel">
                         <div class="panel-header">
-                            <div class="panel-title">Acessos por Projeto</div>
+                            <div class="panel-title">Acessos por Projeto (Recentes)</div>
                         </div>
                         <div id="chart-projetos"></div>
                     </div>
@@ -536,9 +587,48 @@
 
             <!-- ABA 3: ACESSOS & VISITANTES -->
             <section id="tab-acessos" class="hidden">
+                <!-- 3 CARDS DE CONTAGEM REAL -->
+                <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
+                    <div class="kpi-card">
+                        <div class="kpi-label">Total Geral</div>
+                        <div class="kpi-value" id="acc-count-geral" style="color:var(--text)">0</div>
+                        <div class="kpi-sub">Todos os acessos registrados</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">No Mês</div>
+                        <div class="kpi-value" id="acc-count-mes" style="color:#38bdf8">0</div>
+                        <div class="kpi-sub" id="acc-label-mes">-</div>
+                    </div>
+                    <div class="kpi-card">
+                        <div class="kpi-label">No Dia</div>
+                        <div class="kpi-value" id="acc-count-dia" style="color:var(--success)">0</div>
+                        <div class="kpi-sub" id="acc-label-dia">-</div>
+                    </div>
+                </div>
+
                 <div class="panel">
                     <div class="panel-header">
                         <div class="panel-title">Monitor de Acessos & Visitantes</div>
+                        <div class="view-toggle">
+                            <button type="button" id="btn-view-detalhada" class="active">Lista Detalhada</button>
+                            <button type="button" id="btn-view-agrupada">Resumo Agrupado</button>
+                        </div>
+                    </div>
+
+                    <!-- BARRA DE NAVEGAÇÃO POR DIA / MÊS -->
+                    <div class="period-bar">
+                        <div class="period-nav">
+                            <div class="view-toggle" style="margin-right:0.35rem;">
+                                <button type="button" id="btn-mode-dia" class="active">Por Dia</button>
+                                <button type="button" id="btn-mode-mes">Por Mês</button>
+                            </div>
+                            <button type="button" id="btn-prev-period" class="btn btn-ghost btn-sm">&#9664; Anterior</button>
+                            <input type="date" id="input-log-dia">
+                            <input type="month" id="input-log-mes" class="hidden">
+                            <button type="button" id="btn-next-period" class="btn btn-ghost btn-sm">Próximo &#9654;</button>
+                            <button type="button" id="btn-hoje-period" class="btn btn-primary btn-sm">Hoje</button>
+                        </div>
+                        <div id="acc-period-status" style="font-size:0.82rem; color:var(--muted);"></div>
                     </div>
 
                     <div class="filters">
@@ -554,7 +644,8 @@
                         <input type="text" id="filtro-log-uf" placeholder="Filtrar UF (ex: RJ, SP)...">
                     </div>
 
-                    <div class="table-wrap">
+                    <!-- TABELA DETALHADA -->
+                    <div id="wrap-acessos-detalhada" class="table-wrap">
                         <table>
                             <thead>
                                 <tr>
@@ -567,6 +658,21 @@
                                 </tr>
                             </thead>
                             <tbody id="tbody-acessos"></tbody>
+                        </table>
+                    </div>
+
+                    <!-- TABELA RESUMO AGRUPADO -->
+                    <div id="wrap-acessos-agrupada" class="table-wrap hidden">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Projeto</th>
+                                    <th>Tipo</th>
+                                    <th>Região (Cidade / UF)</th>
+                                    <th>Quantidade</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-acessos-agrupado"></tbody>
                         </table>
                     </div>
                 </div>
@@ -803,17 +909,31 @@
         let assinantes = [];
         let assinantesProjetos = [];
         let usuariosEquipe = [];
-        let logsAcesso = [];
+        let logsDashboard = [];
+        let logsPeriodo = [];
         let equipeCorp = [];
 
+        // Estado da aba Acessos & Visitantes
+        let accMode = 'dia'; // 'dia' | 'mes'
+        let accView = 'detalhada'; // 'detalhada' | 'agrupada'
+        let accSelectedDay = todayISO();
+        let accSelectedMonth = todayISO().slice(0, 7);
+
         // =========================================================================
-        // UTILITÁRIOS PT-BR
+        // UTILITÁRIOS PT-BR E DATAS LOCAIS
         // =========================================================================
         function fmtDate(isoDate) {
             if (!isoDate) return '-';
             const parts = String(isoDate).slice(0, 10).split('-');
             if (parts.length !== 3) return isoDate;
             return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+
+        function fmtMonth(ym) {
+            if (!ym) return '-';
+            const [y, m] = ym.split('-').map(Number);
+            const nomes = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+            return `${nomes[(m || 1) - 1]}/${y}`;
         }
 
         function fmtDateTime(isoTs) {
@@ -839,6 +959,26 @@
             const m = String(d.getMonth() + 1).padStart(2, '0');
             const day = String(d.getDate()).padStart(2, '0');
             return `${y}-${m}-${day}`;
+        }
+
+        function addMonthsYM(ym, delta) {
+            const [y, m] = ym.split('-').map(Number);
+            const d = new Date(y, (m - 1) + delta, 1);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        function getDayRangeUTC(isoDay) {
+            const [y, m, d] = isoDay.split('-').map(Number);
+            const start = new Date(y, m - 1, d, 0, 0, 0, 0);
+            const end = new Date(y, m - 1, d + 1, 0, 0, 0, 0);
+            return { start: start.toISOString(), end: end.toISOString() };
+        }
+
+        function getMonthRangeUTC(ym) {
+            const [y, m] = ym.split('-').map(Number);
+            const start = new Date(y, m - 1, 1, 0, 0, 0, 0);
+            const end = new Date(y, m, 1, 0, 0, 0, 0);
+            return { start: start.toISOString(), end: end.toISOString() };
         }
 
         function daysUntil(isoDate) {
@@ -868,6 +1008,9 @@
         // AUTENTICAÇÃO E TRAVA DE 3 TENTATIVAS
         // =========================================================================
         async function initAuth() {
+            document.getElementById('input-log-dia').value = accSelectedDay;
+            document.getElementById('input-log-mes').value = accSelectedMonth;
+
             db.auth.onAuthStateChange((event) => {
                 if (event === 'PASSWORD_RECOVERY') {
                     document.getElementById('login-form').classList.add('hidden');
@@ -892,7 +1035,6 @@
             btn.textContent = 'Verificando...';
 
             try {
-                // 1. Verifica status de bloqueio antes de autenticar
                 const { data: status, error: stErr } = await db.rpc('corp_check_login_status', { p_email: email });
                 if (stErr) throw stErr;
 
@@ -906,7 +1048,6 @@
                     return;
                 }
 
-                // 2. Tenta autenticar no Supabase Auth
                 const { data, error } = await db.auth.signInWithPassword({ email, password });
 
                 if (error) {
@@ -925,7 +1066,6 @@
                     return;
                 }
 
-                // 3. Login OK -> zera tentativas e carrega painel
                 await db.rpc('corp_reset_login_attempts');
                 await loadAuthorizedApp(data.user);
 
@@ -1023,27 +1163,33 @@
         // CARREGAMENTO DE DADOS
         // =========================================================================
         async function loadAllData() {
-            const [pRes, aRes, apRes, uRes, lRes, eRes] = await Promise.all([
+            const hojeRange = getDayRangeUTC(todayISO());
+
+            const [pRes, aRes, apRes, uRes, lDashRes, eRes, cGeralRes, cHojeRes] = await Promise.all([
                 db.from('corp_projetos').select('*').order('nome'),
                 db.from('corp_assinantes').select('*').order('criado_em', { ascending: false }),
                 db.from('corp_assinantes_projetos').select('*'),
                 db.from('corp_usuarios_equipe').select('*').order('criado_em', { ascending: false }),
-                db.from('corp_logs_acesso').select('*').order('criado_em', { ascending: false }).limit(500),
-                db.from('corp_equipe').select('*').order('nome')
+                db.from('corp_logs_acesso').select('projeto_id, estado').order('criado_em', { ascending: false }).limit(500),
+                db.from('corp_equipe').select('*').order('nome'),
+                db.from('corp_logs_acesso').select('*', { count: 'exact', head: true }),
+                db.from('corp_logs_acesso').select('*', { count: 'exact', head: true })
+                    .gte('criado_em', hojeRange.start)
+                    .lt('criado_em', hojeRange.end)
             ]);
 
             projetos = pRes.data || [];
             assinantes = aRes.data || [];
             assinantesProjetos = apRes.data || [];
             usuariosEquipe = uRes.data || [];
-            logsAcesso = lRes.data || [];
+            logsDashboard = lDashRes.data || [];
             equipeCorp = eRes.data || [];
 
             populateProjetoSelects();
-            renderDashboard();
+            renderDashboard(cGeralRes.count || 0, cHojeRes.count || 0);
             renderAssinantes();
-            renderAcessos();
             renderEquipeCorp();
+            await loadAcessosPeriodo();
         }
 
         function populateProjetoSelects() {
@@ -1060,7 +1206,7 @@
         // =========================================================================
         // RENDER: DASHBOARD
         // =========================================================================
-        function renderDashboard() {
+        function renderDashboard(totalGeralAcessos, totalHojeAcessos) {
             let ativos = 0, degustacao = 0, vencendo = 0, vencidos = 0;
 
             assinantes.forEach(a => {
@@ -1071,29 +1217,23 @@
                 if (dias !== null && dias >= 0 && dias <= 7 && a.status !== 'cancelado') vencendo++;
             });
 
-            const hoje = todayISO();
-            const visitantes = logsAcesso.filter(l => l.tipo === 'visitante');
-            const visitantesHoje = visitantes.filter(l => (l.criado_em || '').slice(0, 10) === hoje);
-
             document.getElementById('kpi-ativos').textContent = ativos;
             document.getElementById('kpi-degustacao').textContent = degustacao;
             document.getElementById('kpi-vencendo').textContent = vencendo;
             document.getElementById('kpi-vencidos').textContent = vencidos;
             document.getElementById('kpi-usuarios').textContent = usuariosEquipe.length;
-            document.getElementById('kpi-visitantes').textContent = visitantes.length;
-            document.getElementById('kpi-visitantes-hoje').textContent = `${visitantesHoje.length} hoje`;
+            document.getElementById('kpi-visitantes').textContent = totalGeralAcessos;
+            document.getElementById('kpi-visitantes-hoje').textContent = `${totalHojeAcessos} hoje`;
 
-            // Ranking por Projeto
             const mapProj = {};
-            logsAcesso.forEach(l => {
+            logsDashboard.forEach(l => {
                 const k = l.projeto_id || 'portal';
                 mapProj[k] = (mapProj[k] || 0) + 1;
             });
             renderBarChart('chart-projetos', mapProj);
 
-            // Ranking por Região (UF)
             const mapUF = {};
-            logsAcesso.forEach(l => {
+            logsDashboard.forEach(l => {
                 const k = (l.estado || 'Não identificada').toUpperCase();
                 mapUF[k] = (mapUF[k] || 0) + 1;
             });
@@ -1115,6 +1255,190 @@
                 </div>
             `).join('');
         }
+
+        // =========================================================================
+        // ABA 3: ACESSOS & VISITANTES (CONTAGENS REAIS + NAVEGAÇÃO DIA/MÊS + AGRUPADO)
+        // =========================================================================
+        async function loadAcessosPeriodo() {
+            const statusEl = document.getElementById('acc-period-status');
+            statusEl.textContent = 'Carregando...';
+
+            const activeMonth = accMode === 'dia' ? accSelectedDay.slice(0, 7) : accSelectedMonth;
+            const dayRange = getDayRangeUTC(accSelectedDay);
+            const monthRange = getMonthRangeUTC(activeMonth);
+            const listRange = accMode === 'dia' ? dayRange : monthRange;
+
+            const [cGeral, cMes, cDia, listRes] = await Promise.all([
+                db.from('corp_logs_acesso').select('*', { count: 'exact', head: true }),
+                db.from('corp_logs_acesso').select('*', { count: 'exact', head: true })
+                    .gte('criado_em', monthRange.start)
+                    .lt('criado_em', monthRange.end),
+                db.from('corp_logs_acesso').select('*', { count: 'exact', head: true })
+                    .gte('criado_em', dayRange.start)
+                    .lt('criado_em', dayRange.end),
+                db.from('corp_logs_acesso').select('*')
+                    .gte('criado_em', listRange.start)
+                    .lt('criado_em', listRange.end)
+                    .order('criado_em', { ascending: false })
+                    .limit(1000)
+            ]);
+
+            document.getElementById('acc-count-geral').textContent = cGeral.count || 0;
+            document.getElementById('acc-count-mes').textContent = cMes.count || 0;
+            document.getElementById('acc-label-mes').textContent = `Mês de ${fmtMonth(activeMonth)}`;
+            document.getElementById('acc-count-dia').textContent = cDia.count || 0;
+            document.getElementById('acc-label-dia').textContent = accMode === 'dia'
+                ? `Dia ${fmtDate(accSelectedDay)}`
+                : `Dia de referência: ${fmtDate(accSelectedDay)}`;
+
+            logsPeriodo = listRes.data || [];
+            const periodoLabel = accMode === 'dia' ? fmtDate(accSelectedDay) : fmtMonth(accSelectedMonth);
+            statusEl.textContent = `Exibindo ${logsPeriodo.length} registro(s) de ${periodoLabel}`;
+
+            renderAcessos();
+        }
+
+        function renderAcessos() {
+            const fTipo = document.getElementById('filtro-log-tipo').value;
+            const fProj = document.getElementById('filtro-log-projeto').value;
+            const fUf = document.getElementById('filtro-log-uf').value.trim().toUpperCase();
+
+            const filtrados = logsPeriodo.filter(l => {
+                if (fTipo && l.tipo !== fTipo) return false;
+                if (fProj && l.projeto_id !== fProj) return false;
+                if (fUf && (l.estado || '').toUpperCase() !== fUf) return false;
+                return true;
+            });
+
+            // 1. Render Lista Detalhada
+            const tbody = document.getElementById('tbody-acessos');
+            if (!filtrados.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Nenhum acesso registrado neste período com os filtros atuais.</td></tr>';
+            } else {
+                tbody.innerHTML = filtrados.map(l => {
+                    const reg = [l.cidade, l.estado].filter(Boolean).join(' / ') || '-';
+                    return `
+                        <tr>
+                            <td>${fmtDateTime(l.criado_em)}</td>
+                            <td><span class="badge b-${l.tipo === 'visitante' ? 'degustacao' : 'ativo'}">${l.tipo}</span></td>
+                            <td>${l.projeto_id || 'portal'} <span style="color:var(--muted);font-size:0.78rem;">${l.pagina || ''}</span></td>
+                            <td>${l.usuario_email || 'Visitante anônimo'}</td>
+                            <td>${reg}</td>
+                            <td>${l.dispositivo || '-'}</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            // 2. Render Resumo Agrupado
+            const tbodyAgr = document.getElementById('tbody-acessos-agrupado');
+            if (!filtrados.length) {
+                tbodyAgr.innerHTML = '<tr><td colspan="4" class="empty-state">Nenhum acesso para agrupar neste período.</td></tr>';
+            } else {
+                const grupos = {};
+                filtrados.forEach(l => {
+                    const proj = l.projeto_id || 'portal';
+                    const tipo = l.tipo || 'visitante';
+                    const reg = [l.cidade, l.estado].filter(Boolean).join(' / ') || 'Não identificada';
+                    const key = `${proj}|||${tipo}|||${reg}`;
+                    if (!grupos[key]) grupos[key] = { proj, tipo, reg, qtd: 0 };
+                    grupos[key].qtd++;
+                });
+
+                const sorted = Object.values(grupos).sort((a, b) => b.qtd - a.qtd);
+                tbodyAgr.innerHTML = sorted.map(g => `
+                    <tr>
+                        <td><strong>${g.proj}</strong></td>
+                        <td><span class="badge b-${g.tipo === 'visitante' ? 'degustacao' : 'ativo'}">${g.tipo}</span></td>
+                        <td>${g.reg}</td>
+                        <td><strong>${g.qtd}</strong></td>
+                    </tr>
+                `).join('');
+            }
+        }
+
+        // Controles de Modo (Dia / Mês) e Visualização (Detalhada / Agrupada)
+        document.getElementById('btn-mode-dia').addEventListener('click', () => {
+            accMode = 'dia';
+            document.getElementById('btn-mode-dia').classList.add('active');
+            document.getElementById('btn-mode-mes').classList.remove('active');
+            document.getElementById('input-log-dia').classList.remove('hidden');
+            document.getElementById('input-log-mes').classList.add('hidden');
+            loadAcessosPeriodo();
+        });
+
+        document.getElementById('btn-mode-mes').addEventListener('click', () => {
+            accMode = 'mes';
+            accSelectedMonth = accSelectedDay.slice(0, 7);
+            document.getElementById('input-log-mes').value = accSelectedMonth;
+            document.getElementById('btn-mode-mes').classList.add('active');
+            document.getElementById('btn-mode-dia').classList.remove('active');
+            document.getElementById('input-log-mes').classList.remove('hidden');
+            document.getElementById('input-log-dia').classList.add('hidden');
+            loadAcessosPeriodo();
+        });
+
+        document.getElementById('btn-view-detalhada').addEventListener('click', () => {
+            accView = 'detalhada';
+            document.getElementById('btn-view-detalhada').classList.add('active');
+            document.getElementById('btn-view-agrupada').classList.remove('active');
+            document.getElementById('wrap-acessos-detalhada').classList.remove('hidden');
+            document.getElementById('wrap-acessos-agrupada').classList.add('hidden');
+        });
+
+        document.getElementById('btn-view-agrupada').addEventListener('click', () => {
+            accView = 'agrupada';
+            document.getElementById('btn-view-agrupada').classList.add('active');
+            document.getElementById('btn-view-detalhada').classList.remove('active');
+            document.getElementById('wrap-acessos-agrupada').classList.remove('hidden');
+            document.getElementById('wrap-acessos-detalhada').classList.add('hidden');
+        });
+
+        document.getElementById('btn-prev-period').addEventListener('click', () => {
+            if (accMode === 'dia') {
+                accSelectedDay = addDaysISO(accSelectedDay, -1);
+                document.getElementById('input-log-dia').value = accSelectedDay;
+            } else {
+                accSelectedMonth = addMonthsYM(accSelectedMonth, -1);
+                document.getElementById('input-log-mes').value = accSelectedMonth;
+            }
+            loadAcessosPeriodo();
+        });
+
+        document.getElementById('btn-next-period').addEventListener('click', () => {
+            if (accMode === 'dia') {
+                accSelectedDay = addDaysISO(accSelectedDay, 1);
+                document.getElementById('input-log-dia').value = accSelectedDay;
+            } else {
+                accSelectedMonth = addMonthsYM(accSelectedMonth, 1);
+                document.getElementById('input-log-mes').value = accSelectedMonth;
+            }
+            loadAcessosPeriodo();
+        });
+
+        document.getElementById('btn-hoje-period').addEventListener('click', () => {
+            accSelectedDay = todayISO();
+            accSelectedMonth = accSelectedDay.slice(0, 7);
+            document.getElementById('input-log-dia').value = accSelectedDay;
+            document.getElementById('input-log-mes').value = accSelectedMonth;
+            loadAcessosPeriodo();
+        });
+
+        document.getElementById('input-log-dia').addEventListener('change', (e) => {
+            if (!e.target.value) return;
+            accSelectedDay = e.target.value;
+            loadAcessosPeriodo();
+        });
+
+        document.getElementById('input-log-mes').addEventListener('change', (e) => {
+            if (!e.target.value) return;
+            accSelectedMonth = e.target.value;
+            loadAcessosPeriodo();
+        });
+
+        document.getElementById('filtro-log-tipo').addEventListener('change', renderAcessos);
+        document.getElementById('filtro-log-projeto').addEventListener('change', renderAcessos);
+        document.getElementById('filtro-log-uf').addEventListener('input', renderAcessos);
 
         // =========================================================================
         // RENDER & AÇÕES: ASSINANTES
@@ -1248,7 +1572,6 @@
                 savedId = data.id;
             }
 
-            // Atualiza projetos contratados
             const selecionados = Array.from(document.querySelectorAll('input[name="ass-proj"]:checked')).map(c => c.value);
             await db.from('corp_assinantes_projetos').delete().eq('assinante_id', savedId);
             if (selecionados.length) {
@@ -1348,46 +1671,6 @@
         };
 
         // =========================================================================
-        // RENDER: ACESSOS & VISITANTES
-        // =========================================================================
-        function renderAcessos() {
-            const fTipo = document.getElementById('filtro-log-tipo').value;
-            const fProj = document.getElementById('filtro-log-projeto').value;
-            const fUf = document.getElementById('filtro-log-uf').value.trim().toUpperCase();
-
-            const filtrados = logsAcesso.filter(l => {
-                if (fTipo && l.tipo !== fTipo) return false;
-                if (fProj && l.projeto_id !== fProj) return false;
-                if (fUf && (l.estado || '').toUpperCase() !== fUf) return false;
-                return true;
-            });
-
-            const tbody = document.getElementById('tbody-acessos');
-            if (!filtrados.length) {
-                tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Nenhum acesso registrado com os filtros atuais.</td></tr>';
-                return;
-            }
-
-            tbody.innerHTML = filtrados.map(l => {
-                const reg = [l.cidade, l.estado].filter(Boolean).join(' / ') || '-';
-                return `
-                    <tr>
-                        <td>${fmtDateTime(l.criado_em)}</td>
-                        <td><span class="badge b-${l.tipo === 'visitante' ? 'degustacao' : 'ativo'}">${l.tipo}</span></td>
-                        <td>${l.projeto_id || 'portal'} <span style="color:var(--muted);font-size:0.78rem;">${l.pagina || ''}</span></td>
-                        <td>${l.usuario_email || 'Visitante anônimo'}</td>
-                        <td>${reg}</td>
-                        <td>${l.dispositivo || '-'}</td>
-                    </tr>
-                `;
-            }).join('');
-        }
-
-        document.getElementById('filtro-log-tipo').addEventListener('change', renderAcessos);
-        document.getElementById('filtro-log-projeto').addEventListener('change', renderAcessos);
-        document.getElementById('filtro-log-uf').addEventListener('input', renderAcessos);
-
-        // =========================================================================
         // RENDER & AÇÕES: MINHA EQUIPE (/corp)
         // =========================================================================
         function renderEquipeCorp() {
@@ -1432,7 +1715,6 @@
             const password = document.getElementById('mem-senha').value;
             const perfil = document.getElementById('mem-perfil').value;
 
-            // Cliente auxiliar sem persistência de sessão para não deslogar o Master
             const tempClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
                 auth: { persistSession: false, autoRefreshToken: false }
             });
