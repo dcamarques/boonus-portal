@@ -392,7 +392,7 @@ body {
   margin-bottom: 14px;
 }
 
-/* ==================== APP DASHBOARD & NAVEGAÇÃO ==================== */
+/* ==================== APP DASHBOARD & NAVEGAÇÃO EXECUTIVA ==================== */
 .app-wrapper {
   max-width: 1380px;
   margin: 0 auto;
@@ -409,7 +409,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
   border-bottom: 3px solid var(--gold-500);
 }
 
@@ -469,25 +469,31 @@ body {
   border-radius: 20px;
 }
 
-/* Abas Principais (Carteira / Equipe) */
-.main-nav-tabs {
-  display: flex;
-  gap: 8px;
+/* Abas Principais (Carteira / Equipe) - Visual Segmentado Boonus */
+.main-nav-bar {
+  display: inline-flex;
+  background: #ffffff;
+  padding: 5px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-sm);
+  gap: 6px;
   margin-bottom: 18px;
-  border-bottom: 2px solid #e2e8f0;
-  padding-bottom: 8px;
 }
 
 .main-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   padding: 9px 18px;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  background: #ffffff;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
   color: var(--text-muted);
   font-weight: 600;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   cursor: pointer;
-  transition: 0.15s;
+  transition: all 0.18s ease;
 }
 
 .main-nav-btn:hover {
@@ -497,8 +503,12 @@ body {
 
 .main-nav-btn.active {
   background: var(--navy-900);
-  color: var(--gold-500);
-  border-color: var(--navy-900);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(11, 25, 44, 0.18);
+}
+
+.main-nav-btn.active .nav-icon {
+  filter: drop-shadow(0 0 2px rgba(212, 175, 55, 0.5));
 }
 
 /* Seletor Minhas Operações vs Compartilhadas Comigo */
@@ -506,7 +516,8 @@ body {
   display: inline-flex;
   background: #f1f5f9;
   padding: 4px;
-  border-radius: 8px;
+  border-radius: 9px;
+  border: 1px solid #e2e8f0;
   gap: 4px;
 }
 
@@ -521,22 +532,27 @@ body {
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  transition: 0.15s;
+  gap: 8px;
+  transition: all 0.18s ease;
+}
+
+.scope-btn:hover {
+  color: var(--navy-900);
 }
 
 .scope-btn.active {
   background: #ffffff;
   color: var(--navy-900);
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 3px rgba(11, 25, 44, 0.12);
 }
 
 .count-pill {
   background: #e2e8f0;
-  color: var(--navy-900);
-  padding: 1px 7px;
+  color: #475569;
+  padding: 2px 8px;
   border-radius: 999px;
   font-size: 0.74rem;
+  font-weight: 700;
 }
 
 .scope-btn.active .count-pill {
@@ -1106,6 +1122,26 @@ body {
 }
 
 @media (max-width: 640px) {
+  .main-nav-bar {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .main-nav-btn {
+    justify-content: center;
+    padding: 9px 10px;
+    font-size: 0.8rem;
+  }
+  .scope-switcher {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .scope-btn {
+    justify-content: center;
+    padding: 7px 8px;
+    font-size: 0.78rem;
+  }
   .form-grid {
     grid-template-columns: 1fr;
   }
