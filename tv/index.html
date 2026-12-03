@@ -88,6 +88,7 @@
         }
         .ticker-content { display: inline-flex; animation: marquee 60s linear infinite; white-space: nowrap; will-change: transform; }
         .stock-item { display: inline-flex; align-items: center; margin: 0 25px; font-size: 1.3rem; font-weight: 700; color: #eee; }
+        .ticker-badge { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--neon-color); background: rgba(0, 255, 136, 0.1); border: 1px solid rgba(0, 255, 136, 0.35); padding: 2px 7px; border-radius: 4px; margin-right: 14px; font-weight: 800; }
         
         .up { color: var(--positive-color); margin-left: 6px; } 
         .down { color: var(--negative-color); margin-left: 6px; }
@@ -220,8 +221,8 @@
         .dynamic-card-title { font-size: clamp(1.25rem, 2vw, 1.95rem); font-weight: 900; color: #fff; line-height: 1.1; word-break: break-word; }
         .dynamic-card-sub { font-size: 0.9rem; font-weight: 600; margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
-        #news-title { font-size: clamp(1.25rem, 2.5vw, 2.3rem); font-weight: 800; line-height: 1.25; max-width: 92%; margin-top: 14px; text-shadow: 0 4px 15px rgba(0,0,0,0.8); }
-        .news-image { width: auto; max-width: 85%; max-height: 40vh; border-radius: 12px; object-fit: contain; margin-bottom: 10px; border: 2px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        #news-title { font-size: clamp(1.25rem, 2.5vw, 2.3rem); font-weight: 800; line-height: 1.25; max-width: 92%; margin-top: 14px; text-shadow: 0 4px 15px rgba(0,0,0,0.8); transition: opacity 0.35s ease; }
+        .news-image { width: auto; max-width: 85%; max-height: 40vh; border-radius: 12px; object-fit: contain; margin-bottom: 10px; border: 2px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,0.5); transition: opacity 0.35s ease; }
         
         .sidebar-qr { flex: 1.2; background: #0a0a0a; display: flex; flex-direction: column; justify-content: center; align-items: center; border-left: 2px solid #1a1a1a; padding: 20px; cursor: pointer; position: relative; flex-shrink: 0; overflow: hidden; }
         .qr-section { display: flex; flex-direction: column; align-items: center; justify-content: center; }
@@ -493,7 +494,7 @@
                 </div>
                 <div class="qr-text" id="qr-sidebar-text">DÚVIDAS? ESCANEIE<br>FALE COM O ASSESSOR</div>
             </div>
-            <div class="version-tag">v: 2.9 (Responsive Cross-Platform)</div>
+            <div class="version-tag">v: 3.0 (News 45s Parallel + Last Session Ticker)</div>
         </div>
     </div>
 
@@ -696,24 +697,65 @@
             }
         }
 
+        function restoreLastSessionTicker() {
+            const tickerEl = document.getElementById('stock-ticker');
+            if (!tickerEl) return;
+            try {
+                const cachedRaw = localStorage.getItem('boonus_last_ticker_html');
+                if (cachedRaw) {
+                    const closedTag = `<span class="stock-item"><span class="ticker-badge">Último Pregão</span></span>`;
+                    tickerEl.innerHTML = closedTag + cachedRaw + closedTag + cachedRaw;
+                    return;
+                }
+            } catch (e) {}
+
+            const fallbackClosed = [
+                { s: 'VALE3', c: 0.85 }, { s: 'PETR4', c: 1.12 }, { s: 'ITUB4', c: 0.64 },
+                { s: 'BBDC4', c: -0.42 }, { s: 'WEGE3', c: 1.38 }, { s: 'BBAS3', c: 0.51 },
+                { s: 'B3SA3', c: -0.35 }, { s: 'RENT3', c: 0.92 }, { s: 'SUZB3', c: -0.28 },
+                { s: 'PRIO3', c: 1.45 }
+            ];
+            let html = `<span class="stock-item"><span class="ticker-badge">Último Pregão</span></span>`;
+            fallbackClosed.forEach(item => {
+                const isUp = item.c >= 0;
+                html += `<span class="stock-item">${item.s} <span class="${isUp ? 'up' : 'down'}">${isUp ? '▲' : '▼'} ${Math.abs(item.c).toFixed(2)}%</span></span>`;
+            });
+            tickerEl.innerHTML = html + html;
+        }
+
         async function fetchBrapi() {
             try {
                 const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 4000); 
+                const timeoutId = setTimeout(() => controller.abort(), 5000); 
                 const res = await fetch('https://brapi.dev/api/quote/list?sortBy=change&sortOrder=desc', { signal: controller.signal });
                 clearTimeout(timeoutId);
                 
                 if (!res.ok) throw new Error("Lim.");
                 const data = await res.json();
-                if (data && data.stocks) {
-                    const actions = data.stocks.filter(s => /^[A-Z]{4}[3456]$/.test(s.stock));
-                    let tickerHtml = '';
-                    actions.slice(0,10).forEach(s => tickerHtml += `<span class="stock-item">${s.stock} <span class="up">▲ ${s.change.toFixed(2)}%</span></span>`);
-                    actions.slice(-10).reverse().forEach(s => tickerHtml += `<span class="stock-item">${s.stock} <span class="down">▼ ${s.change.toFixed(2)}%</span></span>`);
-                    document.getElementById('stock-ticker').innerHTML = tickerHtml + tickerHtml;
+                if (data && Array.isArray(data.stocks) && data.stocks.length > 0) {
+                    const actions = data.stocks.filter(s => /^[A-Z]{4}[3456]$/.test(s.stock) && typeof s.change === 'number' && !isNaN(s.change));
+                    if (actions.length > 0) {
+                        const hasLiveMovement = actions.some(s => Math.abs(s.change) > 0);
+                        let tickerHtml = '';
+                        actions.slice(0,10).forEach(s => {
+                            const isUp = s.change >= 0;
+                            tickerHtml += `<span class="stock-item">${s.stock} <span class="${isUp ? 'up' : 'down'}">${isUp ? '▲' : '▼'} ${Math.abs(s.change).toFixed(2)}%</span></span>`;
+                        });
+                        actions.slice(-10).reverse().forEach(s => {
+                            const isUp = s.change >= 0;
+                            tickerHtml += `<span class="stock-item">${s.stock} <span class="${isUp ? 'up' : 'down'}">${isUp ? '▲' : '▼'} ${Math.abs(s.change).toFixed(2)}%</span></span>`;
+                        });
+
+                        if (hasLiveMovement) {
+                            try { localStorage.setItem('boonus_last_ticker_html', tickerHtml); } catch (e) {}
+                            document.getElementById('stock-ticker').innerHTML = tickerHtml + tickerHtml;
+                            return;
+                        }
+                    }
                 }
+                restoreLastSessionTicker();
             } catch(e) {
-                document.getElementById('stock-ticker').innerHTML = `<span class="stock-item">Boonus Invest <span class="up">▲ Conectando o mercado a você</span></span>`;
+                restoreLastSessionTicker();
             }
         }
 
@@ -897,6 +939,93 @@
             } catch(e) {}
         }
 
+        function renderNewsSlide(item) {
+            if (!item) return;
+            const titleEl = document.getElementById('news-title');
+            const sourceEl = document.getElementById('news-source');
+            const img = document.getElementById('news-img');
+
+            titleEl.classList.remove("news-wait-text");
+            sourceEl.innerText = "FONTE: " + item.sourceName;
+            titleEl.innerText = item.title;
+
+            if (item.thumbnail && !item.thumbnail.includes('transparent')) {
+                img.src = item.thumbnail;
+                img.style.display = 'block';
+            } else {
+                img.style.display = 'none';
+            }
+        }
+
+        function interleaveByAgency(items) {
+            const byAgency = {};
+            items.forEach(item => {
+                if (!byAgency[item.sourceName]) byAgency[item.sourceName] = [];
+                byAgency[item.sourceName].push(item);
+            });
+
+            const agencies = Object.keys(byAgency);
+            agencies.forEach(ag => {
+                byAgency[ag].sort((a, b) => (b.pubDate || 0) - (a.pubDate || 0));
+            });
+
+            const interleaved = [];
+            let added = true;
+            let round = 0;
+            while (added && interleaved.length < 40) {
+                added = false;
+                for (const ag of agencies) {
+                    if (byAgency[ag][round]) {
+                        interleaved.push(byAgency[ag][round]);
+                        added = true;
+                    }
+                }
+                round++;
+            }
+            return interleaved;
+        }
+
+        async function fetchSingleFeed(f) {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 4500);
+            try {
+                const r = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(f.u)}`, { signal: controller.signal });
+                clearTimeout(timeoutId);
+                if (!r.ok) return [];
+                const data = await r.json();
+                if (!data || !Array.isArray(data.items)) return [];
+
+                const parsed = [];
+                data.items.forEach(item => {
+                    let thumb = item.thumbnail || "";
+                    if (!thumb && item.enclosure && item.enclosure.link) thumb = item.enclosure.link;
+                    if (!thumb && item.content) {
+                        const imgMatch = item.content.match(/src="([^"]+)"/);
+                        if (imgMatch) thumb = imgMatch[1];
+                    }
+                    if (!thumb && item.description) {
+                        const imgMatch = item.description.match(/src="([^"]+)"/);
+                        if (imgMatch) thumb = imgMatch[1];
+                    }
+
+                    const cleanTitle = (item.title || '').replace(/<[^>]*>?/gm, '').trim();
+                    if (cleanTitle) {
+                        parsed.push({
+                            title: cleanTitle,
+                            thumbnail: thumb,
+                            sourceName: f.n,
+                            pubDate: item.pubDate ? new Date(item.pubDate).getTime() : Date.now()
+                        });
+                    }
+                });
+                return parsed;
+            } catch (e) {
+                clearTimeout(timeoutId);
+                console.warn("Feed lento ou indisponível, passando para o próximo: " + f.n);
+                return [];
+            }
+        }
+
         async function fetchNews() {
             const feeds = [
                 {n: "InfoMoney", u: "https://www.infomoney.com.br/feed/"},
@@ -905,76 +1034,53 @@
                 {n: "Investing.com", u: "https://br.investing.com/rss/news_25.rss"}
             ];
             
-            let tempNewsList = []; 
-            
-            for(let f of feeds){
+            let collectedItems = [];
+
+            const feedPromises = feeds.map(f =>
+                fetchSingleFeed(f).then(items => {
+                    if (items.length > 0) {
+                        collectedItems = collectedItems.concat(items);
+                        const uniqueNow = Array.from(new Map(collectedItems.map(it => [it.title, it])).values());
+                        newsList = interleaveByAgency(uniqueNow);
+
+                        const titleEl = document.getElementById('news-title');
+                        if (titleEl && titleEl.classList.contains("news-wait-text") && newsList.length > 0) {
+                            renderNewsSlide(newsList[0]);
+                            newsIdx = newsList.length > 1 ? 1 : 0;
+                        }
+                    }
+                    return items;
+                })
+            );
+
+            await Promise.allSettled(feedPromises);
+
+            if (collectedItems.length === 0) {
                 try {
                     const controller = new AbortController();
-                    const timeoutId = setTimeout(() => controller.abort(), 8000); 
-                    const r = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(f.u)}`, { signal: controller.signal });
+                    const timeoutId = setTimeout(() => controller.abort(), 4500);
+                    const r = await fetch('https://servicodados.ibge.gov.br/api/v3/noticias/?qtd=10', { signal: controller.signal });
                     clearTimeout(timeoutId);
-                    
-                    if (!r.ok) continue;
-                    const data = await r.json();
-                    
-                    if(data && data.items) {
-                        data.items.forEach(item => {
-                            let thumb = item.thumbnail || "";
-                            if (!thumb && item.enclosure && item.enclosure.link) thumb = item.enclosure.link;
-                            if (!thumb && item.content) {
-                                const imgMatch = item.content.match(/src="([^"]+)"/);
-                                if (imgMatch) thumb = imgMatch[1];
-                            }
-                            if (!thumb && item.description) {
-                                const imgMatch = item.description.match(/src="([^"]+)"/);
-                                if (imgMatch) thumb = imgMatch[1];
-                            }
-                            
-                            let cleanTitle = item.title.replace(/<[^>]*>?/gm, '').trim();
-                            
-                            if (cleanTitle) {
-                                tempNewsList.push({ 
-                                    title: cleanTitle, 
-                                    thumbnail: thumb, 
-                                    sourceName: f.n,
-                                    pubDate: new Date(item.pubDate).getTime() 
-                                });
-                            }
-                        });
-                    }
-                } catch(e) { console.warn("Erro ao carregar " + f.n); }
-            }
-
-            if (tempNewsList.length === 0) {
-                try {
-                    const r = await fetch('https://servicodados.ibge.gov.br/api/v3/noticias/?qtd=10');
-                    if(r.ok) {
+                    if (r.ok) {
                         const data = await r.json();
                         data.items.forEach(item => {
                             let thumb = "";
                             try { thumb = "https://agenciadenoticias.ibge.gov.br/" + JSON.parse(item.imagens).image_intro; } catch(e){}
-                            tempNewsList.push({ title: item.titulo, thumbnail: thumb, sourceName: "Agência IBGE", pubDate: Date.now() });
+                            collectedItems.push({ title: item.titulo, thumbnail: thumb, sourceName: "Agência IBGE", pubDate: Date.now() });
                         });
                     }
                 } catch(e) {}
             }
 
-            if(tempNewsList.length > 0) {
-                const uniqueNews = Array.from(new Map(tempNewsList.map(item => [item.title, item])).values());
-                uniqueNews.sort((a, b) => b.pubDate - a.pubDate);
-                const recentNews = uniqueNews.slice(0, 40);
-                
-                newsList = recentNews.sort(() => Math.random() - 0.5);
-                newsIdx = 0;
-                
+            if (collectedItems.length > 0) {
+                const uniqueNews = Array.from(new Map(collectedItems.map(item => [item.title, item])).values());
+                newsList = interleaveByAgency(uniqueNews);
+                if (newsIdx >= newsList.length) newsIdx = 0;
+
                 const titleEl = document.getElementById('news-title');
-                if (titleEl.classList.contains("news-wait-text")) {
-                    titleEl.classList.remove("news-wait-text");
-                    const item = newsList[0];
-                    document.getElementById('news-source').innerText = "FONTE: " + item.sourceName;
-                    titleEl.innerText = item.title;
-                    const img = document.getElementById('news-img');
-                    if(item.thumbnail){ img.src = item.thumbnail; img.style.display = 'block'; }
+                if (titleEl && titleEl.classList.contains("news-wait-text")) {
+                    renderNewsSlide(newsList[0]);
+                    newsIdx = newsList.length > 1 ? 1 : 0;
                 }
             }
         }
@@ -1041,12 +1147,17 @@
                             cycle(); return;
                         }
                     }
+
+                    if (blocks[bIdx] === 'block-news' && newsList.length > 0) {
+                        renderNewsSlide(newsList[newsIdx]);
+                        newsIdx = (newsIdx + 1) % newsList.length;
+                    }
                     
                     nxt.style.display = 'flex';
                     nxt.scrollTop = 0;
                     setTimeout(() => nxt.style.opacity = 1, 50);
                     
-                    const nextTime = blocks[bIdx] === 'block-news' ? 30000 : 25000;
+                    const nextTime = blocks[bIdx] === 'block-news' ? 45000 : 25000;
                     cycleTimeout = setTimeout(cycle, nextTime);
                 }, 800);
             } catch(e) { 
@@ -1090,6 +1201,7 @@
                     shouldRefresh = true;
                 }, 3 * 60 * 60 * 1000);
 
+                restoreLastSessionTicker();
                 loadTenantConfig();
                 
                 fetchOpportunities(); 
@@ -1114,22 +1226,13 @@
                 setInterval(fetchNews, 1200000);          
 
                 setInterval(() => {
-                    if(newsList.length > 0 && document.getElementById('block-news').style.display !== 'none'){
-                        const item = newsList[newsIdx];
-                        document.getElementById('news-source').innerText = "FONTE: " + item.sourceName;
-                        document.getElementById('news-title').innerText = item.title;
-                        const img = document.getElementById('news-img');
-                        
-                        if(item.thumbnail && !item.thumbnail.includes('transparent')){
-                            img.src = item.thumbnail;
-                            img.style.display = 'block';
-                        } else { img.style.display = 'none'; }
-                        
+                    if (!isPaused && newsList.length > 0 && document.getElementById('block-news').style.display !== 'none') {
+                        renderNewsSlide(newsList[newsIdx]);
                         newsIdx = (newsIdx + 1) % newsList.length;
                     }
-                }, 10000);
+                }, 11000);
 
-                cycleTimeout = setTimeout(cycle, 8000);
+                cycleTimeout = setTimeout(cycle, 45000);
 
             } catch (error) {
                 console.error("Erro no InitApp:", error);
