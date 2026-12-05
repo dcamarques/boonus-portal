@@ -64,6 +64,22 @@
 
         .main-content { flex: 1; padding: 20px; max-width: 1150px; width: 100%; margin: 0 auto; }
 
+        .banner-assinatura {
+            background: rgba(255, 187, 51, 0.08);
+            border: 1px solid rgba(255, 187, 51, 0.45);
+            color: #ffe08a;
+            border-radius: 10px;
+            padding: 12px 16px;
+            margin-bottom: 18px;
+            display: none;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            font-size: 0.84rem;
+        }
+        .banner-assinatura strong { color: var(--warn); }
+
         .banner-onboarding {
             background: linear-gradient(135deg, #131c17 0%, #161616 100%);
             border: 1px solid var(--neon-color);
@@ -188,6 +204,10 @@
 
     <main class="main-content">
 
+        <div class="banner-assinatura" id="banner-assinatura">
+            <span id="texto-assinatura"></span>
+        </div>
+
         <div class="banner-onboarding" id="banner-onboarding">
             <div>
                 <h3>Configuração de Escritório Pendente</h3>
@@ -281,6 +301,10 @@
         const formatadorBRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0, maximumFractionDigits: 0 });
         const formatadorQtd = new Intl.NumberFormat('pt-BR', { style: 'decimal' });
 
+        function gerarSlug(texto) {
+            return texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+        }
+
         function esconderLoader() {
             const loader = document.getElementById('init-loader');
             if (loader) loader.style.display = 'none';
@@ -367,12 +391,71 @@
 
                 configurarBotoesPorNivel();
                 await carregarEscritoriosDoMaster();
+                await verificarStatusAssinaturaCorp(emailUser, perfil);
                 await configurarCabecalhoEOnboarding(session, perfil);
                 await carregarDadosDashboard();
             } catch (err) {
                 console.error('Erro ao iniciar dashboard:', err);
             } finally {
                 esconderLoader();
+            }
+        }
+
+        async function verificarStatusAssinaturaCorp(emailUser, perfil) {
+            try {
+                let emailMaster = emailUser;
+
+                if (perfil && Number(perfil.nivel_acesso) > 1 && perfil.escritorio_id) {
+                    const { data: masterRow } = await supabaseClient
+                        .from('ES_usuarios_perfis')
+                        .select('email')
+                        .eq('escritorio_id', perfil.escritorio_id)
+                        .eq('nivel_acesso', 1)
+                        .limit(1);
+                    if (masterRow && masterRow[0] && masterRow[0].email) {
+                        emailMaster = masterRow[0].email.toLowerCase();
+                    }
+                }
+
+                if (!emailMaster) return;
+
+                const { data: assinante } = await supabaseClient
+                    .from('corp_assinantes')
+                    .select('status, acesso_ativo_ate')
+                    .ilike('email', emailMaster)
+                    .limit(1);
+
+                if (!assinante || assinante.length === 0) return;
+
+                const info = assinante[0];
+                const banner = document.getElementById('banner-assinatura');
+                const texto = document.getElementById('texto-assinatura');
+
+                if (info.acesso_ativo_ate) {
+                    const hoje = new Date();
+                    hoje.setHours(0, 0, 0, 0);
+                    const limite = new Date(info.acesso_ativo_ate + 'T00:00:00');
+                    const diffDias = Math.ceil((limite - hoje) / (1000 * 60 * 60 * 24));
+                    const dataBr = limite.toLocaleDateString('pt-BR');
+
+                    if (diffDias < 0 || info.status === 'bloqueado' || info.status === 'inativo') {
+                        await supabaseClient.auth.signOut();
+                        esconderLoader();
+                        alert('A assinatura deste escritório está vencida ou suspensa. Entre em contato com o suporte Boonus.');
+                        window.location.href = 'login.html';
+                        return;
+                    }
+
+                    if (info.status === 'degustacao') {
+                        banner.style.display = 'flex';
+                        texto.innerHTML = `<strong>Período de Degustação:</strong> Acesso liberado até <strong>${dataBr}</strong> (${diffDias} dia(s) restante(s)).`;
+                    } else if (diffDias <= 5) {
+                        banner.style.display = 'flex';
+                        texto.innerHTML = `<strong>Aviso de Renovação:</strong> A assinatura do escritório vence em <strong>${dataBr}</strong> (${diffDias} dia(s)).`;
+                    }
+                }
+            } catch (e) {
+                console.warn('Verificação de assinatura /corp:', e.message);
             }
         }
 
@@ -574,7 +657,13 @@
 
             const { data: escCriado, error: errEsc } = await supabaseClient
                 .from('ES_escritorios')
-                .insert([{ nome: formValues.nome, documento: formValues.documento, ativo: true }])
+                .insert([{
+                    nome: formValues.nome,
+                    slug: gerarSlug(formValues.nome),
+                    documento: formValues.documento,
+                    dono_id: session.user.id,
+                    ativo: true
+                }])
                 .select();
 
             if (errEsc || !escCriado || escCriado.length === 0) {
