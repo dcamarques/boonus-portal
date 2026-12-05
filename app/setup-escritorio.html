@@ -7,7 +7,6 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <style>
-        /* Mesmos estilos da página anterior para manter a identidade */
         :root { --neon-color: #00ff88; --dark-bg: #050505; --panel-bg: #111; --text-color: #e0e0e0; }
         body { background-color: var(--dark-bg); color: var(--text-color); font-family: 'Segoe UI', Tahoma, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; }
         .setup-container { background-color: var(--panel-bg); padding: 40px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.8); border-top: 4px solid var(--neon-color); width: 100%; max-width: 450px; }
@@ -102,15 +101,27 @@
 
                 // 2. Gravar Escritório
                 const { data: escData, error: escErr } = await supabaseClient.from('ES_escritorios').insert([{
-                    nome: nomeEscritorio, slug: gerarSlug(nomeEscritorio), logo_url: logoUrl, dono_id: sessionUser.id
+                    nome: nomeEscritorio, slug: gerarSlug(nomeEscritorio), logo_url: logoUrl, dono_id: sessionUser.id, ativo: true
                 }]).select().single();
                 if (escErr) throw escErr;
 
-                // 3. Gravar Perfil (Nível 1 - Master)
-                const nomeMaster = sessionUser.user_metadata.nome_completo || 'Master';
-                const { error: perfErr } = await supabaseClient.from('ES_usuarios_perfis').insert([{
-                    auth_id: sessionUser.id, nome: nomeMaster, email: sessionUser.email, nivel_acesso: 1, escritorio_id: escData.id
+                // 2.5 Vincular Master ao Escritório (ES_master_escritorios)
+                await supabaseClient.from('ES_master_escritorios').insert([{
+                    master_auth_id: sessionUser.id,
+                    escritorio_id: escData.id
                 }]);
+
+                // 3. Gravar ou atualizar Perfil (Nível 1 - Master) e disparar sincronização com /corp
+                const nomeMaster = (sessionUser.user_metadata && (sessionUser.user_metadata.nome || sessionUser.user_metadata.nome_completo)) || 'Master';
+                const { error: perfErr } = await supabaseClient.from('ES_usuarios_perfis').upsert([{
+                    auth_id: sessionUser.id,
+                    nome: nomeMaster,
+                    email: (sessionUser.email || '').toLowerCase(),
+                    cargo: 'Sócio Diretor',
+                    nivel_acesso: 1,
+                    escritorio_id: escData.id,
+                    ativo: true
+                }], { onConflict: 'auth_id' });
                 if (perfErr) throw perfErr;
 
                 // Salva no cache local para o Dashboard
