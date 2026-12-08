@@ -164,7 +164,7 @@
 
         .kpi-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
             gap: 14px;
             margin-bottom: 20px;
         }
@@ -175,7 +175,6 @@
             border-radius: 12px;
             padding: 16px;
         }
-        .kpi-card.realocacao { border-top-color: var(--info); }
         .kpi-card.unidades { border-top-color: var(--warn); }
         .kpi-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
         .kpi-value { font-size: 1.45rem; font-weight: 800; color: #fff; margin-top: 6px; }
@@ -198,7 +197,7 @@
         /* Cartões limpos por item */
         .itens-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
             gap: 14px;
         }
         .item-card {
@@ -217,10 +216,16 @@
             gap: 8px;
         }
         .item-card-titulo {
-            font-size: 0.92rem;
+            font-size: 0.94rem;
             font-weight: 700;
             color: #fff;
             line-height: 1.25;
+        }
+        .item-card-classe {
+            font-size: 0.68rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            margin-top: 2px;
         }
         .item-card-tag {
             font-size: 0.65rem;
@@ -230,8 +235,7 @@
             font-weight: 700;
             white-space: nowrap;
         }
-        .tag-novo { background: rgba(0, 255, 136, 0.14); color: var(--neon-color); }
-        .tag-realoc { background: rgba(96, 165, 250, 0.15); color: var(--info); }
+        .tag-valor { background: rgba(0, 255, 136, 0.14); color: var(--neon-color); }
         .tag-qtd { background: rgba(255, 187, 51, 0.15); color: var(--warn); }
 
         .item-metricas {
@@ -250,6 +254,38 @@
 
         .progress-bg { width: 100%; height: 6px; background: #222; border-radius: 99px; overflow: hidden; }
         .progress-fill { height: 100%; background: var(--neon-color); border-radius: 99px; }
+
+        /* Destaque de subitens dentro do cartão */
+        .subitens-bloco {
+            background: #161a18;
+            border: 1px solid #26352d;
+            border-radius: 8px;
+            padding: 9px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .subitens-titulo {
+            font-size: 0.66rem;
+            color: var(--neon-color);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 700;
+        }
+        .subitem-linha {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.78rem;
+            padding-top: 4px;
+            border-top: 1px dashed #252e29;
+        }
+        .subitem-linha:first-of-type { border-top: none; padding-top: 0; }
+        .subitem-nome { color: #f3f4f6; font-weight: 600; }
+        .subitem-valores { text-align: right; line-height: 1.25; }
+        .subitem-real { color: var(--neon-color); font-weight: 700; }
+        .subitem-meta { color: var(--warn); font-size: 0.7rem; }
 
         /* Filtros da orelha Lançamentos */
         .lanc-filtros {
@@ -369,14 +405,9 @@
         <section class="painel-orelha ativo" id="orelha-dashboard">
             <div class="kpi-grid">
                 <div class="kpi-card">
-                    <div class="kpi-label">Recurso Novo (Captação)</div>
-                    <div class="kpi-value" id="kpi-recurso-novo">R$ 0,00</div>
-                    <div class="kpi-sub" id="kpi-meta-valor">Meta Financeira: R$ 0,00</div>
-                </div>
-                <div class="kpi-card realocacao">
-                    <div class="kpi-label">Realocação / Interno</div>
-                    <div class="kpi-value" id="kpi-realocacao">R$ 0,00</div>
-                    <div class="kpi-sub">Não entra como recurso novo</div>
+                    <div class="kpi-label">Total Realizado (Financeiro)</div>
+                    <div class="kpi-value" id="kpi-realizado-valor">R$ 0,00</div>
+                    <div class="kpi-sub" id="kpi-meta-valor">Meta: R$ 0,00</div>
                 </div>
                 <div class="kpi-card unidades">
                     <div class="kpi-label">Total Realizado (Unidades)</div>
@@ -384,7 +415,7 @@
                     <div class="kpi-sub" id="kpi-meta-qtd">Meta: 0 un.</div>
                 </div>
                 <div class="kpi-card">
-                    <div class="kpi-label">Atingimento (Recurso Novo)</div>
+                    <div class="kpi-label">Atingimento Geral</div>
                     <div class="kpi-value" id="kpi-percentual">0%</div>
                     <div class="kpi-sub" id="kpi-escritorio-ativo">Escritório: Não vinculado</div>
                 </div>
@@ -427,7 +458,7 @@
                                 <th>Escritório</th>
                                 <th>Responsável</th>
                                 <th>Produto</th>
-                                <th>Natureza / Status</th>
+                                <th>Status</th>
                                 <th>Valor / Qtd</th>
                                 <th style="width: 65px;">Ação</th>
                             </tr>
@@ -458,7 +489,7 @@
             escritorios_master: []
         };
         let convitesPendentesCache = [];
-        let catalogoLancamentoCache = [];
+        let catalogoClassesCache = [];
         let membrosEquipeCache = [];
         let mapaUsuariosNomes = {};
         let mapaEscritoriosNomes = {};
@@ -1023,12 +1054,30 @@
             }
         }
 
-        function identificarNatureza(statusItem) {
-            const st = String(statusItem || '').toLowerCase();
-            if (st.includes('realoc') || st.includes('interno') || st.includes('moviment') || st.includes('transfer')) {
-                return 'realocacao';
+        function obterEscritoriosEscopo(visao) {
+            if (visao === 'todos_escritorios') {
+                return sessaoAtual.escritorios_master.map(e => e.id).filter(Boolean);
             }
-            return 'recurso_novo';
+            if (visao && visao !== 'minha') {
+                return [visao];
+            }
+            return sessaoAtual.escritorio_id ? [sessaoAtual.escritorio_id] : [];
+        }
+
+        async function carregarCatalogoDoEscopo(escIds) {
+            const grupoId = (escIds && escIds[0]) || sessaoAtual.escritorio_id;
+            if (!grupoId) {
+                catalogoClassesCache = [];
+                return [];
+            }
+
+            const { data } = await supabaseClient
+                .from('tv_catalogo_classes')
+                .select('id, nome, opcoes_status, tv_catalogo_itens(id, nome, tipo_medida, tv_catalogo_subitens(id, nome))')
+                .eq('grupo_id', grupoId);
+
+            catalogoClassesCache = data || [];
+            return catalogoClassesCache;
         }
 
         async function carregarDadosDashboard() {
@@ -1044,129 +1093,160 @@
             const mesAno = document.getElementById('filtro-mes').value;
             const visaoSelect = document.getElementById('filtro-hierarquia');
             const visao = (visaoSelect && visaoSelect.value) ? visaoSelect.value : 'minha';
+            const escEscopo = obterEscritoriosEscopo(visao);
 
             let queryMetas = supabaseClient.from('tv_metas_consultor').select('*').eq('mes_ano', mesAno);
             let queryProd = supabaseClient.from('ES_producao').select('*').eq('mes_ano', mesAno).order('data_referencia', { ascending: false });
 
-            if (visao === 'minha') {
-                if (sessaoAtual.nivel === 2 && sessaoAtual.escritorio_id) {
-                    queryMetas = queryMetas.eq('escritorio_id', sessaoAtual.escritorio_id);
-                    queryProd = queryProd.eq('escritorio_id', sessaoAtual.escritorio_id);
-                } else {
-                    queryMetas = queryMetas.eq('utilizador_id', sessaoAtual.usuario_id);
-                    queryProd = queryProd.eq('usuario_id', sessaoAtual.usuario_id);
-                }
-            } else if (visao === 'todos_escritorios') {
-                const ids = sessaoAtual.escritorios_master.map(e => e.id);
-                if (ids.length > 0) {
-                    queryMetas = queryMetas.in('escritorio_id', ids);
-                    queryProd = queryProd.in('escritorio_id', ids);
-                }
-            } else {
-                queryMetas = queryMetas.eq('escritorio_id', visao);
-                queryProd = queryProd.eq('escritorio_id', visao);
+            if (visao === 'minha' && sessaoAtual.nivel === 3) {
+                queryMetas = queryMetas.eq('utilizador_id', sessaoAtual.usuario_id);
+                queryProd = queryProd.eq('usuario_id', sessaoAtual.usuario_id);
+            } else if (visao === 'minha' && sessaoAtual.nivel === 2 && sessaoAtual.escritorio_id) {
+                queryMetas = queryMetas.eq('escritorio_id', sessaoAtual.escritorio_id);
+                queryProd = queryProd.eq('escritorio_id', sessaoAtual.escritorio_id);
+            } else if (visao === 'minha') {
+                queryMetas = queryMetas.eq('utilizador_id', sessaoAtual.usuario_id);
+                queryProd = queryProd.eq('usuario_id', sessaoAtual.usuario_id);
+            } else if (escEscopo.length > 0) {
+                queryMetas = queryMetas.in('escritorio_id', escEscopo);
+                queryProd = queryProd.in('escritorio_id', escEscopo);
             }
 
-            const [{ data: metas }, { data: producao }] = await Promise.all([queryMetas, queryProd]);
+            const [{ data: metas }, { data: producao }, classesCatalogo] = await Promise.all([
+                queryMetas,
+                queryProd,
+                carregarCatalogoDoEscopo(escEscopo)
+            ]);
+
             const listaMetas = metas || [];
             const listaProd = producao || [];
             lancamentosPeriodoCache = listaProd;
 
-            const agrupado = {};
+            // Mapa de metas por (classe|item|subitem|tipo)
+            const metasMap = {};
             let totalMetaValor = 0;
             let totalMetaQtd = 0;
-            let totalRecursoNovo = 0;
-            let totalRealocacao = 0;
-            let totalRealQtd = 0;
 
             listaMetas.forEach(m => {
-                const chave = `${m.classe_nome}|${m.item_nome}|${m.subitem_nome || ''}|${m.tipo_medida}`;
-                if (!agrupado[chave]) {
-                    agrupado[chave] = {
-                        classe: m.classe_nome,
-                        item: m.item_nome,
-                        subitem: m.subitem_nome,
-                        tipo: m.tipo_medida,
-                        meta: 0,
-                        realizadoRecursoNovo: 0,
-                        realizadoRealocacao: 0,
-                        realizadoQtd: 0
-                    };
-                }
+                const subKey = (m.subitem_nome || '').trim();
+                const chave = `${m.classe_nome}|${m.item_nome}|${subKey}|${m.tipo_medida}`;
                 const valMeta = m.tipo_medida === 'valor' ? Number(m.meta_valor || 0) : Number(m.meta_quantidade || 0);
-                agrupado[chave].meta += valMeta;
-                if (m.tipo_medida === 'valor') totalMetaValor += valMeta;
-                else totalMetaQtd += valMeta;
+                metasMap[chave] = (metasMap[chave] || 0) + valMeta;
+
+                if (!subKey) {
+                    if (m.tipo_medida === 'valor') totalMetaValor += valMeta;
+                    else totalMetaQtd += valMeta;
+                }
             });
 
-            listaProd.forEach(p => {
-                const chave = `${p.classe_nome}|${p.item_nome}|${p.subitem_nome || ''}|${p.tipo_medida}`;
-                if (!agrupado[chave]) {
-                    agrupado[chave] = {
-                        classe: p.classe_nome,
-                        item: p.item_nome,
-                        subitem: p.subitem_nome,
-                        tipo: p.tipo_medida,
-                        meta: 0,
-                        realizadoRecursoNovo: 0,
-                        realizadoRealocacao: 0,
-                        realizadoQtd: 0
-                    };
-                }
+            // Mapa de realizados por (classe|item|subitem|tipo)
+            const realMap = {};
+            let totalRealValor = 0;
+            let totalRealQtd = 0;
 
-                if (p.tipo_medida === 'quantidade') {
-                    const qtd = Number(p.quantidade || 0);
-                    agrupado[chave].realizadoQtd += qtd;
-                    totalRealQtd += qtd;
-                } else {
-                    const val = Number(p.valor || 0);
-                    if (identNatureza(p.status_item) === 'realocacao') {
-                        agrupado[chave].realizadoRealocacao += val;
-                        totalRealocacao += val;
-                    } else {
-                        agrupado[chave].realizadoRecursoNovo += val;
-                        totalRecursoNovo += val;
-                    }
-                }
+            listaProd.forEach(p => {
+                const subKey = (p.subitem_nome || '').trim();
+                const chave = `${p.classe_nome}|${p.item_nome}|${subKey}|${p.tipo_medida}`;
+                const valReal = p.tipo_medida === 'quantidade' ? Number(p.quantidade || 0) : Number(p.valor || 0);
+                realMap[chave] = (realMap[chave] || 0) + valReal;
+
+                if (p.tipo_medida === 'quantidade') totalRealQtd += valReal;
+                else totalRealValor += valReal;
+            });
+
+            // Constrói cartões estritamente a partir dos itens existentes no catálogo
+            const cartoesItens = [];
+            (classesCatalogo || []).forEach(cls => {
+                (cls.tv_catalogo_itens || []).forEach(item => {
+                    const tipo = item.tipo_medida || 'valor';
+                    const chaveItemPrincipal = `${cls.nome}|${item.nome}||${tipo}`;
+                    const metaItem = metasMap[chaveItemPrincipal] || 0;
+
+                    let realizadoTotalItem = realMap[chaveItemPrincipal] || 0;
+                    const subitensDetalhe = [];
+
+                    (item.tv_catalogo_subitens || []).forEach(sub => {
+                        const chaveSub = `${cls.nome}|${item.nome}|${sub.nome}|${tipo}`;
+                        const metaSub = metasMap[chaveSub] || 0;
+                        const realSub = realMap[chaveSub] || 0;
+                        realizadoTotalItem += realSub;
+
+                        subitensDetalhe.push({
+                            nome: sub.nome,
+                            meta: metaSub,
+                            realizado: realSub,
+                            tipo
+                        });
+                    });
+
+                    cartoesItens.push({
+                        classe: cls.nome,
+                        item: item.nome,
+                        tipo,
+                        meta: metaItem,
+                        realizado: realizadoTotalItem,
+                        subitens: subitensDetalhe
+                    });
+                });
             });
 
             const atingimentoGeral = totalMetaValor > 0
-                ? Math.min(100, Math.round((totalRecursoNovo / totalMetaValor) * 100))
+                ? Math.min(100, Math.round((totalRealValor / totalMetaValor) * 100))
                 : (totalMetaQtd > 0 ? Math.min(100, Math.round((totalRealQtd / totalMetaQtd) * 100)) : 0);
 
-            document.getElementById('kpi-recurso-novo').textContent = formatadorBRL.format(totalRecursoNovo);
-            document.getElementById('kpi-realocacao').textContent = formatadorBRL.format(totalRealocacao);
-            document.getElementById('kpi-meta-valor').textContent = `Meta Financeira: ${formatadorBRL.format(totalMetaValor)}`;
+            document.getElementById('kpi-realizado-valor').textContent = formatadorBRL.format(totalRealValor);
+            document.getElementById('kpi-meta-valor').textContent = `Meta: ${formatadorBRL.format(totalMetaValor)}`;
             document.getElementById('kpi-realizado-qtd').textContent = formatadorQtd.format(totalRealQtd);
             document.getElementById('kpi-meta-qtd').textContent = `Meta: ${formatadorQtd.format(totalMetaQtd)} un.`;
             document.getElementById('kpi-percentual').textContent = `${atingimentoGeral}%`;
 
-            const cartoes = Object.values(agrupado);
-            if (cartoes.length === 0) {
-                gridCartoes.innerHTML = '<div style="color:#888; font-size:0.85rem;">Nenhuma meta ou lançamento para este período.</div>';
+            if (cartoesItens.length === 0) {
+                gridCartoes.innerHTML = '<div style="color:#888; font-size:0.85rem;">Nenhum item cadastrado no catálogo ainda. Adicione itens em Catálogo para gerar os cartões.</div>';
             } else {
                 gridCartoes.innerHTML = '';
-                cartoes.forEach(c => {
+                cartoesItens.forEach(c => {
                     const isQtd = c.tipo === 'quantidade';
-                    const isRealocPredominante = !isQtd && c.realizadoRecursoNovo === 0 && c.realizadoRealocacao > 0;
-                    const realizadoBase = isQtd
-                        ? c.realizadoQtd
-                        : (isRealocPredominante ? c.realizadoRealocacao : c.realizadoRecursoNovo);
-
                     const pct = c.meta > 0
-                        ? Math.min(100, Math.round((realizadoBase / c.meta) * 100))
-                        : (realizadoBase > 0 ? 100 : 0);
+                        ? Math.min(100, Math.round((c.realizado / c.meta) * 100))
+                        : (c.realizado > 0 ? 100 : 0);
 
                     const metaFmt = isQtd ? `${formatadorQtd.format(c.meta)} un.` : formatadorBRL.format(c.meta);
-                    const realFmt = isQtd ? `${formatadorQtd.format(realizadoBase)} un.` : formatadorBRL.format(realizadoBase);
-                    const tagClass = isQtd ? 'tag-qtd' : (isRealocPredominante ? 'tag-realoc' : 'tag-novo');
-                    const tagTexto = isQtd ? 'Qtd' : (isRealocPredominante ? 'Realocação' : 'Recurso Novo');
-                    const tituloItem = `${c.item}${c.subitem ? ` • ${c.subitem}` : ''}`;
+                    const realFmt = isQtd ? `${formatadorQtd.format(c.realizado)} un.` : formatadorBRL.format(c.realizado);
+                    const tagClass = isQtd ? 'tag-qtd' : 'tag-valor';
+                    const tagTexto = isQtd ? 'Unidades' : 'Financeiro';
+
+                    let subitensHtml = '';
+                    if (c.subitens && c.subitens.length > 0) {
+                        const linhasSub = c.subitens.map(s => {
+                            const sRealFmt = isQtd ? `${formatadorQtd.format(s.realizado)} un.` : formatadorBRL.format(s.realizado);
+                            const sMetaFmt = isQtd ? `${formatadorQtd.format(s.meta)} un.` : formatadorBRL.format(s.meta);
+                            const sMetaLinha = s.meta > 0 ? `<div class="subitem-meta">Meta: ${sMetaFmt}</div>` : '';
+                            return `
+                                <div class="subitem-linha">
+                                    <span class="subitem-nome">${s.nome}</span>
+                                    <div class="subitem-valores">
+                                        <div class="subitem-real">${sRealFmt}</div>
+                                        ${sMetaLinha}
+                                    </div>
+                                </div>
+                            `;
+                        }).join('');
+
+                        subitensHtml = `
+                            <div class="subitens-bloco">
+                                <div class="subitens-titulo">Subitens</div>
+                                ${linhasSub}
+                            </div>
+                        `;
+                    }
 
                     gridCartoes.innerHTML += `
                         <article class="item-card">
                             <div class="item-card-topo">
-                                <div class="item-card-titulo">${tituloItem}</div>
+                                <div>
+                                    <div class="item-card-titulo">${c.item}</div>
+                                    <div class="item-card-classe">${c.classe}</div>
+                                </div>
                                 <span class="item-card-tag ${tagClass}">${tagTexto}</span>
                             </div>
                             <div class="item-metricas">
@@ -1186,6 +1266,7 @@
                             <div class="progress-bg">
                                 <div class="progress-fill" style="width:${pct}%;"></div>
                             </div>
+                            ${subitensHtml}
                         </article>
                     `;
                 });
@@ -1261,9 +1342,6 @@
                 const prodFmt = `${p.classe_nome} &gt; ${p.item_nome}${p.subitem_nome ? ` &gt; ${p.subitem_nome}` : ''}`;
                 const nomeEsc = mapaEscritoriosNomes[p.escritorio_id] || 'Escritório';
                 const nomeResp = mapaUsuariosNomes[p.usuario_id] || 'Equipe';
-                const natLabel = p.tipo_medida === 'quantidade'
-                    ? (p.status_item || 'Realizado')
-                    : `${identNatureza(p.status_item) === 'realocacao' ? 'Realocação' : 'Recurso Novo'} • ${p.status_item || 'Realizado'}`;
 
                 tbodyLanc.innerHTML += `
                     <tr>
@@ -1271,7 +1349,7 @@
                         <td>${nomeEsc}</td>
                         <td style="color:#fff; font-weight:600;">${nomeResp}</td>
                         <td>${prodFmt}</td>
-                        <td>${natLabel}</td>
+                        <td>${p.status_item || 'Realizado'}</td>
                         <td style="color:#00ff88; font-weight:bold;">${valFmt}</td>
                         <td><button class="btn-del-row" onclick="excluirLancamento('${p.id}')" title="Excluir lançamento">✕</button></td>
                     </tr>
@@ -1293,9 +1371,9 @@
                 .select('id, nome, opcoes_status, tv_catalogo_itens(id, nome, tipo_medida, tv_catalogo_subitens(id, nome))')
                 .eq('grupo_id', escAlvo);
 
-            catalogoLancamentoCache = classes || [];
+            catalogoClassesCache = classes || [];
 
-            if (catalogoLancamentoCache.length === 0) {
+            if (catalogoClassesCache.length === 0) {
                 Swal.fire({
                     icon: 'info',
                     title: 'Catálogo vazio',
@@ -1306,11 +1384,11 @@
             }
 
             const opcoesProduto = [];
-            const conjuntoStatus = new Set(['Realizado']);
+            const conjuntoStatus = new Set();
 
-            catalogoLancamentoCache.forEach(cls => {
+            catalogoClassesCache.forEach(cls => {
                 if (Array.isArray(cls.opcoes_status)) {
-                    cls.opcoes_status.forEach(st => conjuntoStatus.add(st));
+                    cls.opcoes_status.forEach(st => { if (st) conjuntoStatus.add(st); });
                 }
                 (cls.tv_catalogo_itens || []).forEach(item => {
                     opcoesProduto.push({
@@ -1331,6 +1409,8 @@
                     });
                 });
             });
+
+            if (conjuntoStatus.size === 0) conjuntoStatus.add('Realizado');
 
             const hojeIso = new Date().toISOString().slice(0, 10);
             const htmlProd = opcoesProduto.map((op, idx) =>
@@ -1376,13 +1456,6 @@
                         <select id="swal-lanc-prod" class="swal2-input" style="width:85%; font-size:0.85rem;">${htmlProd}</select>
                     </div>
                     <div style="text-align:left; margin-bottom:10px;">
-                        <label style="font-size:0.8rem; color:#aaa;">Natureza do Recurso</label>
-                        <select id="swal-lanc-natureza" class="swal2-input" style="width:85%;">
-                            <option value="recurso_novo" selected>Recurso Novo (Captação)</option>
-                            <option value="realocacao">Realocação / Interno</option>
-                        </select>
-                    </div>
-                    <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">Status</label>
                         <select id="swal-lanc-status" class="swal2-input" style="width:85%;">${htmlStatus}</select>
                     </div>
@@ -1395,8 +1468,7 @@
                 preConfirm: () => {
                     const idx = parseInt(document.getElementById('swal-lanc-prod').value, 10);
                     const dataRef = document.getElementById('swal-lanc-data').value;
-                    const natureza = document.getElementById('swal-lanc-natureza').value;
-                    const statusBase = document.getElementById('swal-lanc-status').value;
+                    const statusItem = document.getElementById('swal-lanc-status').value;
                     const quantia = parseNumeroBr(document.getElementById('swal-lanc-valor').value);
                     const respEl = document.getElementById('swal-lanc-responsavel');
                     const usuarioAtribuido = respEl ? respEl.value : sessaoAtual.usuario_id;
@@ -1408,9 +1480,6 @@
 
                     const escolhido = opcoesProduto[idx];
                     const mesRef = dataRef.slice(0, 7);
-                    const statusFinal = (escolhido.tipo_medida === 'valor' && natureza === 'realocacao' && !statusBase.toLowerCase().includes('realoc'))
-                        ? `Realocação (${statusBase})`
-                        : statusBase;
 
                     return {
                         escritorio_id: escAlvo,
@@ -1420,7 +1489,7 @@
                         classe_nome: escolhido.classe_nome,
                         item_nome: escolhido.item_nome,
                         subitem_nome: escolhido.subitem_nome || null,
-                        status_item: statusFinal,
+                        status_item: statusItem,
                         tipo_medida: escolhido.tipo_medida,
                         valor: escolhido.tipo_medida === 'valor' ? quantia : 0,
                         quantidade: escolhido.tipo_medida === 'quantidade' ? quantia : 0
@@ -1444,7 +1513,7 @@
             Swal.fire({
                 icon: 'success',
                 title: 'Lançamento registrado!',
-                text: 'A produção foi atribuída e os indicadores foram atualizados.',
+                text: 'A produção foi salva e os cartões foram atualizados.',
                 background: '#111', color: '#fff', confirmButtonColor: '#00ff88',
                 timer: 1400, showConfirmButton: false
             });
