@@ -1563,7 +1563,7 @@
             }
 
             const opcoesProduto = [];
-            const conjuntoStatus = new Set();
+            const conjuntoStatus = new Set(['Realizado']);
 
             catalogoClassesCache.forEach(cls => {
                 if (Array.isArray(cls.opcoes_status)) {
@@ -1589,14 +1589,17 @@
                 });
             });
 
-            if (conjuntoStatus.size === 0) conjuntoStatus.add('Realizado');
-
             const hojeIso = new Date().toISOString().slice(0, 10);
             const htmlProd = opcoesProduto.map((op, idx) =>
                 `<option value="${idx}">${op.label} (${op.tipo_medida === 'quantidade' ? 'Qtd' : 'R$'})</option>`
             ).join('');
-            const htmlStatus = Array.from(conjuntoStatus).map(st =>
-                `<option value="${st}">${st}</option>`
+            const statusOrdenados = Array.from(conjuntoStatus).sort((a, b) => {
+                if (a.toLowerCase() === 'realizado') return -1;
+                if (b.toLowerCase() === 'realizado') return 1;
+                return a.localeCompare(b, 'pt-BR');
+            });
+            const htmlStatus = statusOrdenados.map(st =>
+                `<option value="${st}" ${st.toLowerCase() === 'realizado' ? 'selected' : ''}>${st}</option>`
             ).join('');
 
             let htmlAtribuicao = '';
