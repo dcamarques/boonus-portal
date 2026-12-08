@@ -37,6 +37,7 @@
         .data-table th, .data-table td { padding: 12px; border-bottom: 1px solid #222; text-align: left; }
         .data-table th { background: #111; color: var(--muted); text-transform: uppercase; font-size: 0.75rem; }
         .data-table tr:hover { background: #151515; }
+        .row-totalizador { background: #121b16 !important; border-top: 2px solid var(--neon-color); font-weight: 700; }
         .btn-acao { background: none; border: none; cursor: pointer; font-size: 1rem; opacity: 0.8; }
         .btn-acao:hover { opacity: 1; }
         
@@ -65,7 +66,7 @@
         <!-- SESSÃO 1: METAS PADRÃO -->
         <div class="section-box" id="box-padrao" style="display: none;">
             <h2 class="section-title">1. Template Padrão do Escritório</h2>
-            <p style="font-size: 0.8rem; color: var(--muted); margin-bottom: 15px;">Defina a régua de metas base que será aplicada aos consultores.</p>
+            <p style="font-size: 0.8rem; color: var(--muted); margin-bottom: 15px;">Defina a régua de metas base que será distribuída exclusivamente aos assessores (Nível 3). O Gerente (Nível 2) totaliza a equipe.</p>
             <button class="btn-secondary" onclick="abrirModalNovaMetaPadrao()" style="margin-top: 0; margin-bottom: 15px; text-transform: uppercase;">➕ Adicionar Regra Padrão</button>
             
             <div class="table-container">
@@ -78,7 +79,7 @@
 
         <!-- SESSÃO 2: METAS POR CONSULTOR / EQUIPE -->
         <div class="section-box" id="box-consultores">
-            <h2 class="section-title">2. Metas Individuais (Equipe)</h2>
+            <h2 class="section-title">2. Metas Individuais (Assessores Nível 3)</h2>
             
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                 <div class="input-group" style="flex: 1; min-width: 165px;">
@@ -86,9 +87,9 @@
                     <input type="month" id="filtro-mes" onchange="carregarMetasConsultor()">
                 </div>
                 <div class="input-group" style="flex: 2; min-width: 210px;">
-                    <label>Selecionar Consultor</label>
+                    <label>Selecionar Assessor</label>
                     <select id="filtro-consultor" onchange="carregarMetasConsultor()">
-                        <option value="todos" selected>A TODOS</option>
+                        <option value="todos" selected>A TODOS (ASSESSORES)</option>
                     </select>
                 </div>
                 <div class="input-group" id="box-filtro-escritorio" style="flex: 1.5; min-width: 190px; display: none;">
@@ -101,12 +102,12 @@
 
             <!-- BOTÕES DE INJEÇÃO EM MASSA / INDIVIDUAL -->
             <div style="display: flex; gap: 10px; margin-top: 5px; flex-wrap: wrap;">
-                <button class="btn-primary" style="flex: 1; min-width: 220px;" onclick="injetarPadrao()">🎯 INJETAR METAS PADRÃO</button>
+                <button class="btn-primary" style="flex: 1; min-width: 220px;" onclick="injetarPadrao()">🎯 INJETAR METAS PADRÃO (ASSESSORES)</button>
                 <button class="btn-secondary" style="flex: 1; min-width: 220px; margin-top: 0; border-color: #555;" onclick="repetirMesAnterior()">🔄 REPETIR METAS DO MÊS ANTERIOR</button>
             </div>
 
             <div class="input-group" style="margin-top: 14px; margin-bottom: 6px;">
-                <input type="text" id="busca-meta-tabela" placeholder="Filtrar na lista por consultor, escritório ou produto..." oninput="renderizarTabelaConsultores()">
+                <input type="text" id="busca-meta-tabela" placeholder="Filtrar na lista por assessor, escritório ou produto..." oninput="renderizarTabelaConsultores()">
             </div>
 
             <div class="table-container" style="margin-top: 10px;">
@@ -115,7 +116,7 @@
                         <tr>
                             <th style="width: 70px;">Ações</th>
                             <th>Escritório</th>
-                            <th>Consultor</th>
+                            <th>Assessor</th>
                             <th>Nível</th>
                             <th>Produto</th>
                             <th>Medida</th>
@@ -137,7 +138,7 @@
         let sessaoAtual = { usuario_id: null, escritorio_id: null, nivel: 3, escritorios_ids: [] };
         let catalogoCache = [];
         let metasPadraoCache = [];
-        let consultoresCache = [];
+        let assessoresCache = [];
         let escritoriosMap = {};
         let metasTabelaCache = [];
 
@@ -284,34 +285,26 @@
                     .from('ES_usuarios_perfis')
                     .select('id, auth_id, nome, nivel_acesso, escritorio_id')
                     .in('escritorio_id', escAlvos)
+                    .eq('nivel_acesso', 3)
                     .order('nome', { ascending: true });
                 data = res.data || [];
             }
 
-            consultoresCache = data
+            assessoresCache = data
                 .map(u => ({
                     id: u.auth_id || u.id,
                     nome_completo: u.nome || 'Sem nome',
-                    nivel_acesso: Number(u.nivel_acesso ?? 3),
+                    nivel_acesso: 3,
                     escritorio_id: u.escritorio_id
                 }))
                 .filter((item, idx, arr) => arr.findIndex(x => x.id === item.id && x.escritorio_id === item.escritorio_id) === idx);
 
-            if (sessaoAtual.usuario_id && !consultoresCache.some(c => c.id === sessaoAtual.usuario_id)) {
-                consultoresCache.unshift({
-                    id: sessaoAtual.usuario_id,
-                    nome_completo: 'Minha Conta (Master)',
-                    nivel_acesso: sessaoAtual.nivel,
-                    escritorio_id: sessaoAtual.escritorio_id || escAlvos[0] || null
-                });
-            }
-
             const select = document.getElementById('filtro-consultor');
-            select.innerHTML = '<option value="todos" selected>A TODOS</option>';
+            select.innerHTML = '<option value="todos" selected>A TODOS (ASSESSORES)</option>';
             
-            consultoresCache.forEach(u => {
+            assessoresCache.forEach(u => {
                 const nomeEsc = escritoriosMap[u.escritorio_id] ? ` — ${escritoriosMap[u.escritorio_id]}` : '';
-                select.innerHTML += `<option value="${u.id}">${u.nome_completo} (${formatarNivelLabel(u.nivel_acesso)})${nomeEsc}</option>`;
+                select.innerHTML += `<option value="${u.id}">${u.nome_completo}${nomeEsc}</option>`;
             });
 
             carregarMetasConsultor();
@@ -355,7 +348,7 @@
         }
 
         async function excluirMetaPadrao(id) {
-            const res = await Swal.fire({ title: 'Excluir Meta Padrão?', text: "As metas dos consultores que já foram carregadas não serão apagadas, apenas o template.", icon: 'warning', showCancelButton: true, confirmButtonColor: '#ff3333', background: '#111', color: '#fff' });
+            const res = await Swal.fire({ title: 'Excluir Meta Padrão?', text: "As metas dos assessores que já foram carregadas não serão apagadas, apenas o template.", icon: 'warning', showCancelButton: true, confirmButtonColor: '#ff3333', background: '#111', color: '#fff' });
             if (res.isConfirmed) { document.getElementById('init-loader').style.display = 'flex'; await supabaseClient.from('tv_metas_padrao').delete().eq('id', id); document.getElementById('init-loader').style.display = 'none'; carregarMetasPadrao(); }
         }
 
@@ -375,7 +368,7 @@
             }
         }
 
-        // --- GESTÃO: METAS DA EQUIPE (VISÃO DA TABELA) ---
+        // --- GESTÃO: METAS DOS ASSESSORES + TOTALIZADOR DO GERENTE ---
         async function carregarMetasConsultor() {
             const mesAno = document.getElementById('filtro-mes').value;
             const usrId = document.getElementById('filtro-consultor').value;
@@ -392,14 +385,14 @@
                 query = query.eq('utilizador_id', usrId);
             } else {
                 const escAlvos = obterEscritoriosAtivosFiltro();
-                const idsConsultores = consultoresCache.map(c => c.id).filter(Boolean);
+                const idsAssessores = assessoresCache.map(c => c.id).filter(Boolean);
 
-                if (escAlvos.length > 0 && idsConsultores.length > 0) {
+                if (idsAssessores.length > 0) {
+                    query = query.in('utilizador_id', idsAssessores);
+                } else if (escAlvos.length > 0) {
                     query = query.in('escritorio_id', escAlvos);
-                } else if (idsConsultores.length > 0) {
-                    query = query.in('utilizador_id', idsConsultores);
-                } else if (sessaoAtual.escritorio_id) {
-                    query = query.eq('escritorio_id', sessaoAtual.escritorio_id);
+                } else {
+                    query = query.eq('utilizador_id', '00000000-0000-0000-0000-000000000000');
                 }
             }
 
@@ -411,21 +404,20 @@
                 return;
             }
 
-            const mapaUsuarios = {};
-            consultoresCache.forEach(u => {
-                mapaUsuarios[u.id] = u;
+            const mapaAssessores = {};
+            assessoresCache.forEach(u => {
+                mapaAssessores[u.id] = u;
             });
 
             metasTabelaCache = (data || []).map(m => {
-                const userInfo = mapaUsuarios[m.utilizador_id] || {};
+                const userInfo = mapaAssessores[m.utilizador_id] || {};
                 const escId = m.escritorio_id || userInfo.escritorio_id || sessaoAtual.escritorio_id;
-                const nomeConsultor = userInfo.nome_completo || (m.utilizador_id === sessaoAtual.usuario_id ? 'Minha Conta (Master)' : 'Consultor');
-                const nivelNum = userInfo.nivel_acesso ?? (m.utilizador_id === sessaoAtual.usuario_id ? sessaoAtual.nivel : 3);
+                const nomeAssessor = userInfo.nome_completo || 'Assessor';
                 return {
                     ...m,
                     escritorio_nome: escritoriosMap[escId] || 'Escritório',
-                    consultor_nome: nomeConsultor,
-                    nivel_label: formatarNivelLabel(nivelNum)
+                    consultor_nome: nomeAssessor,
+                    nivel_label: formatarNivelLabel(3)
                 };
             });
 
@@ -446,22 +438,39 @@
             tbody.innerHTML = '';
 
             if (listaFiltrada.length === 0) {
-                const msgVazio = usrId === 'todos'
-                    ? 'Nenhuma meta encontrada para este mês. Clique em 🎯 INJETAR METAS PADRÃO para gerar.'
-                    : 'Consultor não tem metas para este mês. Utilize os botões acima para injetar.';
+                const msgVazio = assessoresCache.length === 0
+                    ? 'Nenhum assessor (Nível 3) encontrado neste escritório para receber metas.'
+                    : (usrId === 'todos'
+                        ? 'Nenhuma meta encontrada para este mês. Clique em 🎯 INJETAR METAS PADRÃO (ASSESSORES) para distribuir.'
+                        : 'Assessor não tem metas para este mês. Utilize os botões acima para injetar.');
                 tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#888; padding:24px;">${msgVazio}</td></tr>`;
                 return;
             }
 
+            const totaisPorProduto = {};
+
             listaFiltrada.forEach(m => {
                 const badge = m.subitem_nome ? `<span class="badge-subitem">Subitem: ${m.subitem_nome}</span>` : '';
-                const formatado = m.tipo_medida === 'valor' ? formatadorBRL.format(m.meta_valor) : formatadorQtd.format(m.meta_quantidade) + ' un.';
-                const valorEdicao = m.tipo_medida === 'valor' ? m.meta_valor : m.meta_quantidade;
+                const numMeta = m.tipo_medida === 'valor' ? Number(m.meta_valor || 0) : Number(m.meta_quantidade || 0);
+                const formatado = m.tipo_medida === 'valor' ? formatadorBRL.format(numMeta) : formatadorQtd.format(numMeta) + ' un.';
+
+                const chaveTot = `${m.escritorio_nome}|${m.classe_nome}|${m.item_nome}|${m.subitem_nome || ''}|${m.tipo_medida}`;
+                if (!totaisPorProduto[chaveTot]) {
+                    totaisPorProduto[chaveTot] = {
+                        escritorio_nome: m.escritorio_nome,
+                        classe_nome: m.classe_nome,
+                        item_nome: m.item_nome,
+                        subitem_nome: m.subitem_nome,
+                        tipo_medida: m.tipo_medida,
+                        total: 0
+                    };
+                }
+                totaisPorProduto[chaveTot].total += numMeta;
 
                 tbody.innerHTML += `
                     <tr>
                         <td>
-                            <button class="btn-acao" onclick="editarMetaConsultor('${m.id}', '${valorEdicao}')" title="Editar Valor">✏️</button>
+                            <button class="btn-acao" onclick="editarMetaConsultor('${m.id}', '${numMeta}')" title="Editar Valor">✏️</button>
                             <button class="btn-acao" onclick="excluirMetaConsultor('${m.id}')" title="Excluir">❌</button>
                         </td>
                         <td style="color:#ccc;">${m.escritorio_nome}</td>
@@ -473,14 +482,33 @@
                     </tr>
                 `;
             });
+
+            Object.values(totaisPorProduto).forEach(tot => {
+                const badge = tot.subitem_nome ? `<span class="badge-subitem">Subitem: ${tot.subitem_nome}</span>` : '';
+                const totalFmt = tot.tipo_medida === 'valor'
+                    ? formatadorBRL.format(tot.total)
+                    : `${formatadorQtd.format(tot.total)} un.`;
+
+                tbody.innerHTML += `
+                    <tr class="row-totalizador">
+                        <td>∑</td>
+                        <td style="color: var(--neon-color);">${tot.escritorio_nome}</td>
+                        <td style="color: var(--neon-color);">Totalizador Gerente (Nível 2)</td>
+                        <td><span class="badge-nivel">Gerente</span></td>
+                        <td style="color: #fff;">${tot.classe_nome} &gt; ${tot.item_nome} ${badge}</td>
+                        <td style="text-transform: uppercase; font-size: 0.7rem; color: var(--neon-color);">${tot.tipo_medida}</td>
+                        <td style="color: var(--neon-color);">${totalFmt}</td>
+                    </tr>
+                `;
+            });
         }
 
-        // --- SISTEMA DE INJEÇÃO MÁGICA ---
+        // --- SISTEMA DE INJEÇÃO APENAS PARA ASSESSORES (NÍVEL 3) ---
         async function injetarPadrao() {
             const mesAno = document.getElementById('filtro-mes').value;
             const usrId = document.getElementById('filtro-consultor').value;
-            const targets = usrId === 'todos' ? consultoresCache : consultoresCache.filter(c => c.id === usrId);
-            if (targets.length === 0) { Swal.fire('Atenção', 'Nenhum consultor encontrado na equipe.', 'warning'); return; }
+            const targets = usrId === 'todos' ? assessoresCache : assessoresCache.filter(c => c.id === usrId);
+            if (targets.length === 0) { Swal.fire('Atenção', 'Nenhum assessor (Nível 3) encontrado para receber metas.', 'warning'); return; }
 
             document.getElementById('init-loader').style.display = 'flex';
 
@@ -512,16 +540,16 @@
             }
 
             document.getElementById('init-loader').style.display = 'none';
-            Swal.fire('Sucesso!', `Foram injetadas ${inseridas} metas padrão com sucesso.`, 'success');
+            Swal.fire('Sucesso!', `Foram distribuídas ${inseridas} metas padrão para os assessores.`, 'success');
             carregarMetasConsultor();
         }
 
         async function repetirMesAnterior() {
             const mesAno = document.getElementById('filtro-mes').value; 
             const usrId = document.getElementById('filtro-consultor').value;
-            const targets = usrId === 'todos' ? consultoresCache : consultoresCache.filter(c => c.id === usrId);
+            const targets = usrId === 'todos' ? assessoresCache : assessoresCache.filter(c => c.id === usrId);
             
-            if (targets.length === 0) { Swal.fire('Atenção', 'Nenhum consultor encontrado na equipe.', 'warning'); return; }
+            if (targets.length === 0) { Swal.fire('Atenção', 'Nenhum assessor (Nível 3) encontrado para repetir metas.', 'warning'); return; }
 
             let [anoStr, mesStr] = mesAno.split('-');
             let datePrev = new Date(parseInt(anoStr), parseInt(mesStr) - 2, 1);
@@ -539,7 +567,7 @@
 
             if (!metasAnteriores || metasAnteriores.length === 0) {
                 document.getElementById('init-loader').style.display = 'none';
-                Swal.fire('Sem histórico', `Não foram encontradas metas em ${mesAnoAnterior} para copiar.`, 'info');
+                Swal.fire('Sem histórico', `Não foram encontradas metas de assessores em ${mesAnoAnterior} para copiar.`, 'info');
                 return;
             }
 
@@ -551,12 +579,12 @@
             }
 
             document.getElementById('init-loader').style.display = 'none';
-            Swal.fire('Sucesso!', `Foram copiadas ${inseridas} metas referentes ao mês de ${mesAnoAnterior}.`, 'success');
+            Swal.fire('Sucesso!', `Foram copiadas ${inseridas} metas de assessores referentes a ${mesAnoAnterior}.`, 'success');
             carregarMetasConsultor();
         }
 
         async function editarMetaConsultor(id, valorAtual) {
-            const { value: novoValor } = await Swal.fire({ title: 'Personalizar Meta', text: 'Substitui o Padrão apenas para este consultor.', input: 'text', inputValue: String(valorAtual ?? ''), background: '#111', color: '#fff', confirmButtonColor: '#00ff88' });
+            const { value: novoValor } = await Swal.fire({ title: 'Personalizar Meta do Assessor', text: 'Substitui o Padrão apenas para este assessor.', input: 'text', inputValue: String(valorAtual ?? ''), background: '#111', color: '#fff', confirmButtonColor: '#00ff88' });
             if (novoValor !== undefined && novoValor !== '') {
                 const parsed = parseNumeroBr(novoValor);
                 if (isNaN(parsed)) { Swal.fire('Atenção', 'Informe um número válido.', 'warning'); return; }
@@ -570,7 +598,7 @@
         }
 
         async function excluirMetaConsultor(id) {
-            const res = await Swal.fire({ title: 'Excluir Meta Individual?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#ff3333', background: '#111', color: '#fff' });
+            const res = await Swal.fire({ title: 'Excluir Meta do Assessor?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#ff3333', background: '#111', color: '#fff' });
             if (res.isConfirmed) { document.getElementById('init-loader').style.display = 'flex'; await supabaseClient.from('tv_metas_consultor').delete().eq('id', id); document.getElementById('init-loader').style.display = 'none'; carregarMetasConsultor(); }
         }
 
