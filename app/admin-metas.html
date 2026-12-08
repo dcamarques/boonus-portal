@@ -9,7 +9,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <style>
-        :root { --neon-color: #00ff88; --dark-bg: #050505; --panel-bg: #111; --card-bg: #1a1a1a; --text-color: #e0e0e0; --muted: #888; --border: #333; }
+        :root { --neon-color: #00ff88; --dark-bg: #050505; --panel-bg: #111; --card-bg: #1a1a1a; --text-color: #e0e0e0; --muted: #888; --border: #333; --warn: #ffbb33; }
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         body { background-color: var(--dark-bg); color: var(--text-color); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; display: none; height: 100vh; flex-direction: column; }
         
@@ -19,17 +19,17 @@
         .btn-back { background: none; border: none; color: #fff; font-size: 1.8rem; cursor: pointer; padding: 0 10px 0 0; transition: color 0.2s; }
         .btn-back:hover { color: var(--neon-color); }
 
-        .main-content { flex: 1; overflow-y: auto; padding: 20px; }
+        .main-content { flex: 1; overflow-y: auto; padding: 20px; max-width: 1200px; width: 100%; margin: 0 auto; }
         
         .section-box { background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 25px; }
         .section-title { font-size: 1.1rem; color: var(--neon-color); margin-top: 0; margin-bottom: 15px; text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid #333; padding-bottom: 10px; }
         
         .input-group { margin-bottom: 15px; }
         .input-group label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; }
-        .input-group select, .input-group input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border); background: #0a0a0a; color: #fff; font-size: 1rem; }
+        .input-group select, .input-group input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border); background: #0a0a0a; color: #fff; font-size: 0.95rem; }
         
         .btn-primary { width: 100%; padding: 12px; background: var(--neon-color); color: #000; border: none; border-radius: 8px; font-weight: bold; font-size: 0.9rem; cursor: pointer; transition: opacity 0.2s; }
-        .btn-primary:hover { opacity: 0.8; }
+        .btn-primary:hover { opacity: 0.85; }
         .btn-secondary { width: 100%; padding: 12px; background: #222; color: #fff; border: 1px solid #444; border-radius: 8px; font-weight: bold; font-size: 0.9rem; cursor: pointer; margin-top: 10px; }
         
         .table-container { width: 100%; overflow-x: auto; border-radius: 8px; border: 1px solid #333; background: #0a0a0a; margin-top: 15px; }
@@ -37,10 +37,11 @@
         .data-table th, .data-table td { padding: 12px; border-bottom: 1px solid #222; text-align: left; }
         .data-table th { background: #111; color: var(--muted); text-transform: uppercase; font-size: 0.75rem; }
         .data-table tr:hover { background: #151515; }
-        .btn-acao { background: none; border: none; cursor: pointer; font-size: 1rem; opacity: 0.7; }
+        .btn-acao { background: none; border: none; cursor: pointer; font-size: 1rem; opacity: 0.8; }
         .btn-acao:hover { opacity: 1; }
         
         .badge-subitem { font-size: 0.65rem; background: #333; padding: 2px 6px; border-radius: 8px; color: var(--neon-color); margin-left: 5px; }
+        .badge-nivel { font-size: 0.7rem; padding: 3px 8px; border-radius: 6px; font-weight: 600; background: #1c242b; color: #9ec5ff; border: 1px solid #2c3d4f; white-space: nowrap; }
 
         #init-loader { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--dark-bg); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 9999; }
         .spinner { width: 40px; height: 40px; border: 4px solid #333; border-top: 4px solid var(--neon-color); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 15px; }
@@ -80,14 +81,20 @@
             <h2 class="section-title">2. Metas Individuais (Equipe)</h2>
             
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                <div class="input-group" style="flex: 1; min-width: 170px;">
+                <div class="input-group" style="flex: 1; min-width: 165px;">
                     <label>Mês de Referência</label>
                     <input type="month" id="filtro-mes" onchange="carregarMetasConsultor()">
                 </div>
-                <div class="input-group" style="flex: 2; min-width: 220px;">
+                <div class="input-group" style="flex: 2; min-width: 210px;">
                     <label>Selecionar Consultor</label>
                     <select id="filtro-consultor" onchange="carregarMetasConsultor()">
                         <option value="todos" selected>A TODOS</option>
+                    </select>
+                </div>
+                <div class="input-group" id="box-filtro-escritorio" style="flex: 1.5; min-width: 190px; display: none;">
+                    <label>Escritório</label>
+                    <select id="filtro-escritorio" onchange="carregarFiltroConsultores()">
+                        <option value="todos">Todos os Escritórios</option>
                     </select>
                 </div>
             </div>
@@ -98,9 +105,23 @@
                 <button class="btn-secondary" style="flex: 1; min-width: 220px; margin-top: 0; border-color: #555;" onclick="repetirMesAnterior()">🔄 REPETIR METAS DO MÊS ANTERIOR</button>
             </div>
 
-            <div class="table-container" style="margin-top: 20px;">
+            <div class="input-group" style="margin-top: 14px; margin-bottom: 6px;">
+                <input type="text" id="busca-meta-tabela" placeholder="Filtrar na lista por consultor, escritório ou produto..." oninput="renderizarTabelaConsultores()">
+            </div>
+
+            <div class="table-container" style="margin-top: 10px;">
                 <table class="data-table">
-                    <thead><tr><th style="width: 70px;">Ações</th><th>Produto</th><th>Medida</th><th>Meta Atribuída</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th style="width: 70px;">Ações</th>
+                            <th>Escritório</th>
+                            <th>Consultor</th>
+                            <th>Nível</th>
+                            <th>Produto</th>
+                            <th>Medida</th>
+                            <th>Meta Atribuída</th>
+                        </tr>
+                    </thead>
                     <tbody id="tabela-consultor"></tbody>
                 </table>
             </div>
@@ -113,10 +134,12 @@
         const SUPABASE_KEY = 'sb_publishable_fmqGGaxEPBatRTMzL5sTnw_FWrgvqr6'; 
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-        let sessaoAtual = { usuario_id: null, escritorio_id: null, nivel: 3 };
+        let sessaoAtual = { usuario_id: null, escritorio_id: null, nivel: 3, escritorios_ids: [] };
         let catalogoCache = [];
         let metasPadraoCache = [];
         let consultoresCache = [];
+        let escritoriosMap = {};
+        let metasTabelaCache = [];
 
         const formatadorBRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
         const formatadorQtd = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -130,6 +153,14 @@
             return parseFloat(limpo);
         }
 
+        function formatarNivelLabel(nivel) {
+            const n = Number(nivel);
+            if (n === 0) return 'Executivo';
+            if (n === 1) return 'Master';
+            if (n === 2) return 'Gerente';
+            return 'Assessor';
+        }
+
         async function iniciar() {
             const { data: { session }, error } = await supabaseClient.auth.getSession();
             if (error || !session) { window.location.href = 'login.html'; return; }
@@ -138,23 +169,29 @@
                 .select('nivel_acesso, escritorio_id')
                 .eq('auth_id', session.user.id).single();
             
-            if (!userDb || userDb.nivel_acesso === 3) {
+            if (!userDb || Number(userDb.nivel_acesso) === 3) {
                 alert("Acesso Negado. Apenas Gestores e Diretores podem aceder a este painel.");
                 window.location.href = 'dashboard.html'; return;
             }
 
-            sessaoAtual = { usuario_id: session.user.id, escritorio_id: userDb.escritorio_id, nivel: userDb.nivel_acesso };
-            document.getElementById('nivel-label').innerText = userDb.nivel_acesso === 1 ? 'Nível 1 (Master)' : 'Nível 2 (Gestor)';
+            sessaoAtual = {
+                usuario_id: session.user.id,
+                escritorio_id: userDb.escritorio_id,
+                nivel: Number(userDb.nivel_acesso),
+                escritorios_ids: []
+            };
+            document.getElementById('nivel-label').innerText = sessaoAtual.nivel === 1 ? 'Nível 1 (Master)' : 'Nível 2 (Gerente)';
 
             const hoje = new Date();
             const offset = hoje.getTimezoneOffset() * 60000;
             document.getElementById('filtro-mes').value = (new Date(hoje - offset)).toISOString().slice(0, 7);
 
-            if (sessaoAtual.nivel === 1) {
+            if (sessaoAtual.nivel === 1 || sessaoAtual.nivel === 0) {
                 document.getElementById('box-padrao').style.display = 'block';
                 await carregarMetasPadrao();
             }
 
+            await carregarEscritoriosPermitidos();
             await carregarCatalogoDoBanco();
             await carregarFiltroConsultores(); 
 
@@ -162,8 +199,75 @@
             document.getElementById('init-loader').style.display = 'none';
         }
 
+        async function carregarEscritoriosPermitidos() {
+            const ids = new Set();
+
+            if (sessaoAtual.nivel === 1 || sessaoAtual.nivel === 0) {
+                const { data: vinculos } = await supabaseClient
+                    .from('ES_master_escritorios')
+                    .select('escritorio_id')
+                    .eq('master_auth_id', sessaoAtual.usuario_id);
+                (vinculos || []).forEach(v => { if (v.escritorio_id) ids.add(v.escritorio_id); });
+
+                const { data: donos } = await supabaseClient
+                    .from('ES_escritorios')
+                    .select('id')
+                    .eq('dono_id', sessaoAtual.usuario_id);
+                (donos || []).forEach(d => { if (d.id) ids.add(d.id); });
+            }
+
+            if (sessaoAtual.escritorio_id) {
+                ids.add(sessaoAtual.escritorio_id);
+            }
+
+            sessaoAtual.escritorios_ids = Array.from(ids);
+            escritoriosMap = {};
+
+            if (sessaoAtual.escritorios_ids.length > 0) {
+                const { data: escs } = await supabaseClient
+                    .from('ES_escritorios')
+                    .select('id, nome')
+                    .in('id', sessaoAtual.escritorios_ids)
+                    .order('nome', { ascending: true });
+
+                (escs || []).forEach(e => { escritoriosMap[e.id] = e.nome; });
+            }
+
+            const boxEsc = document.getElementById('box-filtro-escritorio');
+            const selEsc = document.getElementById('filtro-escritorio');
+            if ((sessaoAtual.nivel === 1 || sessaoAtual.nivel === 0) && sessaoAtual.escritorios_ids.length > 1) {
+                boxEsc.style.display = 'block';
+                selEsc.innerHTML = '<option value="todos">Todos os Escritórios</option>';
+                sessaoAtual.escritorios_ids.forEach(id => {
+                    selEsc.innerHTML += `<option value="${id}">${escritoriosMap[id] || 'Escritório'}</option>`;
+                });
+            } else {
+                boxEsc.style.display = 'none';
+            }
+        }
+
+        function obterEscritoriosAtivosFiltro() {
+            const selEsc = document.getElementById('filtro-escritorio');
+            if (selEsc && selEsc.style.display !== 'none' && selEsc.value !== 'todos') {
+                return [selEsc.value];
+            }
+            if (sessaoAtual.nivel === 2 && sessaoAtual.escritorio_id) {
+                return [sessaoAtual.escritorio_id];
+            }
+            return sessaoAtual.escritorios_ids.length > 0
+                ? sessaoAtual.escritorios_ids
+                : (sessaoAtual.escritorio_id ? [sessaoAtual.escritorio_id] : []);
+        }
+
         async function carregarCatalogoDoBanco() {
-            const { data } = await supabaseClient.from('tv_catalogo_classes').select(`id, nome, tv_catalogo_itens (id, nome, tipo_medida, tv_catalogo_subitens (id, nome))`).eq('grupo_id', sessaoAtual.escritorio_id);
+            const grupoId = sessaoAtual.escritorio_id || sessaoAtual.escritorios_ids[0];
+            if (!grupoId) return;
+
+            const { data } = await supabaseClient
+                .from('tv_catalogo_classes')
+                .select(`id, nome, tv_catalogo_itens (id, nome, tipo_medida, tv_catalogo_subitens (id, nome))`)
+                .eq('grupo_id', grupoId);
+
             if (data) {
                 data.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
                 data.forEach(cls => { if (cls.tv_catalogo_itens) { cls.tv_catalogo_itens.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')); cls.tv_catalogo_itens.forEach(i => { if (i.tv_catalogo_subitens) i.tv_catalogo_subitens.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')); }); } });
@@ -172,27 +276,33 @@
         }
 
         async function carregarFiltroConsultores() {
-            const { data, error } = await supabaseClient
-                .from('ES_usuarios_perfis')
-                .select('id, auth_id, nome, escritorio_id')
-                .eq('escritorio_id', sessaoAtual.escritorio_id)
-                .order('nome', { ascending: true });
+            const escAlvos = obterEscritoriosAtivosFiltro();
+            let data = [];
 
-            if (error) console.error("Erro ao carregar equipe:", error);
+            if (escAlvos.length > 0) {
+                const res = await supabaseClient
+                    .from('ES_usuarios_perfis')
+                    .select('id, auth_id, nome, nivel_acesso, escritorio_id')
+                    .in('escritorio_id', escAlvos)
+                    .order('nome', { ascending: true });
+                data = res.data || [];
+            }
 
-            consultoresCache = (data || [])
+            consultoresCache = data
                 .map(u => ({
                     id: u.auth_id || u.id,
                     nome_completo: u.nome || 'Sem nome',
+                    nivel_acesso: Number(u.nivel_acesso ?? 3),
                     escritorio_id: u.escritorio_id
                 }))
-                .filter((item, idx, arr) => arr.findIndex(x => x.id === item.id) === idx);
+                .filter((item, idx, arr) => arr.findIndex(x => x.id === item.id && x.escritorio_id === item.escritorio_id) === idx);
 
             if (sessaoAtual.usuario_id && !consultoresCache.some(c => c.id === sessaoAtual.usuario_id)) {
                 consultoresCache.unshift({
                     id: sessaoAtual.usuario_id,
                     nome_completo: 'Minha Conta (Master)',
-                    escritorio_id: sessaoAtual.escritorio_id
+                    nivel_acesso: sessaoAtual.nivel,
+                    escritorio_id: sessaoAtual.escritorio_id || escAlvos[0] || null
                 });
             }
 
@@ -200,7 +310,8 @@
             select.innerHTML = '<option value="todos" selected>A TODOS</option>';
             
             consultoresCache.forEach(u => {
-                select.innerHTML += `<option value="${u.id}">${u.nome_completo}</option>`;
+                const nomeEsc = escritoriosMap[u.escritorio_id] ? ` — ${escritoriosMap[u.escritorio_id]}` : '';
+                select.innerHTML += `<option value="${u.id}">${u.nome_completo} (${formatarNivelLabel(u.nivel_acesso)})${nomeEsc}</option>`;
             });
 
             carregarMetasConsultor();
@@ -208,7 +319,10 @@
 
         // --- GESTÃO: METAS PADRÃO ---
         async function carregarMetasPadrao() {
-            const { data } = await supabaseClient.from('tv_metas_padrao').select('*').eq('grupo_id', sessaoAtual.escritorio_id).order('classe_nome').order('item_nome');
+            const grupoId = sessaoAtual.escritorio_id || sessaoAtual.escritorios_ids[0];
+            if (!grupoId) return;
+
+            const { data } = await supabaseClient.from('tv_metas_padrao').select('*').eq('grupo_id', grupoId).order('classe_nome').order('item_nome');
             metasPadraoCache = data || [];
             const tbody = document.getElementById('tabela-padrao');
             tbody.innerHTML = '';
@@ -221,6 +335,7 @@
         }
 
         async function abrirModalNovaMetaPadrao() {
+            const grupoId = sessaoAtual.escritorio_id || sessaoAtual.escritorios_ids[0];
             let optionsHTML = '<option value="" disabled selected>Selecione o Produto...</option>';
             catalogoCache.forEach(cls => { if (cls.tv_catalogo_itens) { cls.tv_catalogo_itens.forEach(item => { const valItem = `${cls.nome}|${item.nome}||${item.tipo_medida}`; optionsHTML += `<option value="${valItem}">${cls.nome} > ${item.nome}</option>`; if (item.tv_catalogo_subitens) { item.tv_catalogo_subitens.forEach(sub => { const valSub = `${cls.nome}|${item.nome}|${sub.nome}|${item.tipo_medida}`; optionsHTML += `<option value="${valSub}">${cls.nome} > ${item.nome} > [Subitem: ${sub.nome}]</option>`; }); } }); } });
             const { value: formValues } = await Swal.fire({
@@ -232,7 +347,7 @@
             if (formValues) {
                 document.getElementById('init-loader').style.display = 'flex';
                 const [classe_nome, item_nome, subitem_nome, tipo_medida] = formValues.prod.split('|');
-                const payload = { grupo_id: sessaoAtual.escritorio_id, classe_nome, item_nome, subitem_nome: subitem_nome || null, tipo_medida, meta_valor: tipo_medida === 'valor' ? formValues.val : 0, meta_quantidade: tipo_medida === 'quantidade' ? formValues.val : 0 };
+                const payload = { grupo_id: grupoId, classe_nome, item_nome, subitem_nome: subitem_nome || null, tipo_medida, meta_valor: tipo_medida === 'valor' ? formValues.val : 0, meta_quantidade: tipo_medida === 'quantidade' ? formValues.val : 0 };
                 const { error } = await supabaseClient.from('tv_metas_padrao').insert([payload]);
                 document.getElementById('init-loader').style.display = 'none';
                 if (error) { if (error.code === '23505') Swal.fire('Atenção', 'Já existe uma meta padrão configurada para este produto. Edite a existente.', 'warning'); else Swal.fire('Erro', error.message, 'error'); } else { carregarMetasPadrao(); }
@@ -269,24 +384,94 @@
 
             if (!mesAno) return;
 
-            if (usrId === 'todos') {
-                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; padding: 30px; color:#aaa; font-size: 0.9rem;">Selecione um consultor específico na lista acima para visualizar ou editar as suas metas individuais com o lápis ✏️.<br><br><span style="color: var(--neon-color);">Os botões verdes acima injetarão as metas em TODOS os consultores da equipe de uma só vez.</span></td></tr>';
-                return;
+            document.getElementById('init-loader').style.display = 'flex';
+
+            let query = supabaseClient.from('tv_metas_consultor').select('*').eq('mes_ano', mesAno);
+
+            if (usrId !== 'todos') {
+                query = query.eq('utilizador_id', usrId);
+            } else {
+                const escAlvos = obterEscritoriosAtivosFiltro();
+                const idsConsultores = consultoresCache.map(c => c.id).filter(Boolean);
+
+                if (escAlvos.length > 0 && idsConsultores.length > 0) {
+                    query = query.in('escritorio_id', escAlvos);
+                } else if (idsConsultores.length > 0) {
+                    query = query.in('utilizador_id', idsConsultores);
+                } else if (sessaoAtual.escritorio_id) {
+                    query = query.eq('escritorio_id', sessaoAtual.escritorio_id);
+                }
             }
 
-            document.getElementById('init-loader').style.display = 'flex';
-            const { data } = await supabaseClient.from('tv_metas_consultor').select('*').eq('utilizador_id', usrId).eq('mes_ano', mesAno).order('classe_nome').order('item_nome');
+            const { data, error } = await query.order('classe_nome').order('item_nome');
             document.getElementById('init-loader').style.display = 'none';
 
-            if (!data || data.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#888;">Consultor não tem metas para este mês. Utilize os botões acima para injetar.</td></tr>';
+            if (error) {
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#ff5555; padding:20px;">Erro ao carregar metas: ${error.message}</td></tr>`;
                 return;
             }
 
-            data.forEach(m => {
+            const mapaUsuarios = {};
+            consultoresCache.forEach(u => {
+                mapaUsuarios[u.id] = u;
+            });
+
+            metasTabelaCache = (data || []).map(m => {
+                const userInfo = mapaUsuarios[m.utilizador_id] || {};
+                const escId = m.escritorio_id || userInfo.escritorio_id || sessaoAtual.escritorio_id;
+                const nomeConsultor = userInfo.nome_completo || (m.utilizador_id === sessaoAtual.usuario_id ? 'Minha Conta (Master)' : 'Consultor');
+                const nivelNum = userInfo.nivel_acesso ?? (m.utilizador_id === sessaoAtual.usuario_id ? sessaoAtual.nivel : 3);
+                return {
+                    ...m,
+                    escritorio_nome: escritoriosMap[escId] || 'Escritório',
+                    consultor_nome: nomeConsultor,
+                    nivel_label: formatarNivelLabel(nivelNum)
+                };
+            });
+
+            renderizarTabelaConsultores();
+        }
+
+        function renderizarTabelaConsultores() {
+            const tbody = document.getElementById('tabela-consultor');
+            const usrId = document.getElementById('filtro-consultor').value;
+            const termoBusca = (document.getElementById('busca-meta-tabela').value || '').trim().toLowerCase();
+
+            const listaFiltrada = metasTabelaCache.filter(m => {
+                if (!termoBusca) return true;
+                const alvo = `${m.escritorio_nome} ${m.consultor_nome} ${m.nivel_label} ${m.classe_nome} ${m.item_nome} ${m.subitem_nome || ''}`.toLowerCase();
+                return alvo.includes(termoBusca);
+            });
+
+            tbody.innerHTML = '';
+
+            if (listaFiltrada.length === 0) {
+                const msgVazio = usrId === 'todos'
+                    ? 'Nenhuma meta encontrada para este mês. Clique em 🎯 INJETAR METAS PADRÃO para gerar.'
+                    : 'Consultor não tem metas para este mês. Utilize os botões acima para injetar.';
+                tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#888; padding:24px;">${msgVazio}</td></tr>`;
+                return;
+            }
+
+            listaFiltrada.forEach(m => {
                 const badge = m.subitem_nome ? `<span class="badge-subitem">Subitem: ${m.subitem_nome}</span>` : '';
                 const formatado = m.tipo_medida === 'valor' ? formatadorBRL.format(m.meta_valor) : formatadorQtd.format(m.meta_quantidade) + ' un.';
-                tbody.innerHTML += `<tr><td><button class="btn-acao" onclick="editarMetaConsultor('${m.id}', ${m.tipo_medida === 'valor' ? m.meta_valor : m.meta_quantidade})" title="Editar Valor">✏️</button><button class="btn-acao" onclick="excluirMetaConsultor('${m.id}')" title="Excluir">❌</button></td><td style="font-weight: bold; color: #fff;">${m.classe_nome} > ${m.item_nome} ${badge}</td><td style="text-transform: uppercase; font-size: 0.7rem;">${m.tipo_medida}</td><td style="color: #ffbb33; font-weight: bold;">${formatado}</td></tr>`;
+                const valorEdicao = m.tipo_medida === 'valor' ? m.meta_valor : m.meta_quantidade;
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td>
+                            <button class="btn-acao" onclick="editarMetaConsultor('${m.id}', '${valorEdicao}')" title="Editar Valor">✏️</button>
+                            <button class="btn-acao" onclick="excluirMetaConsultor('${m.id}')" title="Excluir">❌</button>
+                        </td>
+                        <td style="color:#ccc;">${m.escritorio_nome}</td>
+                        <td style="font-weight: bold; color: #fff;">${m.consultor_nome}</td>
+                        <td><span class="badge-nivel">${m.nivel_label}</span></td>
+                        <td style="font-weight: 600; color: #fff;">${m.classe_nome} &gt; ${m.item_nome} ${badge}</td>
+                        <td style="text-transform: uppercase; font-size: 0.7rem; color:#aaa;">${m.tipo_medida}</td>
+                        <td style="color: var(--warn); font-weight: bold;">${formatado}</td>
+                    </tr>
+                `;
             });
         }
 
@@ -299,7 +484,8 @@
 
             document.getElementById('init-loader').style.display = 'flex';
 
-            const { data: padroes } = await supabaseClient.from('tv_metas_padrao').select('*').eq('grupo_id', sessaoAtual.escritorio_id);
+            const grupoId = sessaoAtual.escritorio_id || sessaoAtual.escritorios_ids[0];
+            const { data: padroes } = await supabaseClient.from('tv_metas_padrao').select('*').eq('grupo_id', grupoId);
             if (!padroes || padroes.length === 0) {
                 document.getElementById('init-loader').style.display = 'none';
                 Swal.fire('Atenção', 'O Master ainda não definiu as Metas Padrão do Grupo.', 'info'); return;
@@ -308,7 +494,18 @@
             let inseridas = 0;
             for (const alvo of targets) {
                 for (const p of padroes) {
-                    const payload = { utilizador_id: alvo.id, escritorio_id: alvo.escritorio_id, grupo_id: sessaoAtual.escritorio_id, mes_ano: mesAno, classe_nome: p.classe_nome, item_nome: p.item_nome, subitem_nome: p.subitem_nome, tipo_medida: p.tipo_medida, meta_valor: p.meta_valor, meta_quantidade: p.meta_quantidade };
+                    const payload = {
+                        utilizador_id: alvo.id,
+                        escritorio_id: alvo.escritorio_id || grupoId,
+                        grupo_id: grupoId,
+                        mes_ano: mesAno,
+                        classe_nome: p.classe_nome,
+                        item_nome: p.item_nome,
+                        subitem_nome: p.subitem_nome,
+                        tipo_medida: p.tipo_medida,
+                        meta_valor: p.meta_valor,
+                        meta_quantidade: p.meta_quantidade
+                    };
                     const { error } = await supabaseClient.from('tv_metas_consultor').insert([payload]);
                     if (!error) inseridas++; 
                 }
