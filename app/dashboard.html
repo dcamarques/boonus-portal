@@ -296,6 +296,7 @@
                     <thead>
                         <tr>
                             <th>Data</th>
+                            <th>Atribuído a</th>
                             <th>Produto</th>
                             <th>Status</th>
                             <th>Valor / Qtd</th>
@@ -304,7 +305,7 @@
                     </thead>
                     <tbody id="tabela-lancamentos">
                         <tr>
-                            <td colspan="5" style="text-align:center; color:#888; padding:20px;">Nenhum lançamento no período.</td>
+                            <td colspan="6" style="text-align:center; color:#888; padding:20px;">Nenhum lançamento no período.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -328,6 +329,8 @@
         };
         let convitesPendentesCache = [];
         let catalogoLancamentoCache = [];
+        let membrosEquipeCache = [];
+        let mapaUsuariosNomes = {};
 
         const formatadorBRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
         const formatadorQtd = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -351,6 +354,14 @@
 
         function gerarSlug(texto) {
             return texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+        }
+
+        function formatarPapelNivel(nivel) {
+            const n = Number(nivel);
+            if (n === 0) return 'Executivo';
+            if (n === 1) return 'Master';
+            if (n === 2) return 'Gerente';
+            return 'Assessor';
         }
 
         function esconderLoader() {
@@ -431,7 +442,7 @@
                 sessaoAtual.perfil = perfil;
                 sessaoAtual.usuario_id = session.user.id;
                 sessaoAtual.escritorio_id = (perfil && perfil.escritorio_id) ? perfil.escritorio_id : null;
-                sessaoAtual.nivel = (perfil && perfil.nivel_acesso !== undefined && perfil.nivel_acesso !== null) ? perfil.nivel_acesso : 3;
+                sessaoAtual.nivel = (perfil && perfil.nivel_acesso !== undefined && perfil.nivel_acesso !== null) ? Number(perfil.nivel_acesso) : 3;
 
                 const hoje = new Date();
                 const offset = hoje.getTimezoneOffset() * 60000;
@@ -439,6 +450,7 @@
 
                 configurarBotoesPorNivel();
                 await carregarEscritoriosDoMaster();
+                await carregarMembrosEquipeAtribuicao();
                 await verificarStatusAssinaturaCorp(emailUser, perfil);
                 await configurarCabecalhoEOnboarding(session, perfil);
                 await carregarDadosDashboard();
@@ -446,6 +458,51 @@
                 console.error('Erro ao iniciar dashboard:', err);
             } finally {
                 esconderLoader();
+            }
+        }
+
+        async function carregarMembrosEquipeAtribuicao() {
+            mapaUsuariosNomes = {};
+            const nomeProprio = (sessaoAtual.perfil && sessaoAtual.perfil.nome)
+                ? sessaoAtual.perfil.nome
+                : ((sessaoAtual.session && sessaoAtual.session.user && sessaoAtual.session.user.email) || 'Eu');
+            mapaUsuariosNomes[sessaoAtual.usuario_id] = nomeProprio;
+
+            const escIds = new Set();
+            if (sessaoAtual.escritorio_id) escIds.add(sessaoAtual.escritorio_id);
+            sessaoAtual.escritorios_master.forEach(e => { if (e.id) escIds.add(e.id); });
+
+            if (escIds.size === 0) {
+                membrosEquipeCache = [];
+                return;
+            }
+
+            const { data } = await supabaseClient
+                .from('ES_usuarios_perfis')
+                .select('id, auth_id, nome, nivel_acesso, escritorio_id, ativo')
+                .in('escritorio_id', Array.from(escIds))
+                .neq('ativo', false)
+                .order('nome', { ascending: true });
+
+            const lista = (data || [])
+                .map(u => ({
+                    usuario_id: u.auth_id || u.id,
+                    nome: u.nome || 'Sem nome',
+                    nivel_acesso: Number(u.nivel_acesso ?? 3),
+                    escritorio_id: u.escritorio_id
+                }))
+                .filter((item, idx, arr) => arr.findIndex(x => x.usuario_id === item.usuario_id && x.escritorio_id === item.escritorio_id) === idx);
+
+            lista.forEach(m => {
+                mapaUsuariosNomes[m.usuario_id] = m.nome;
+            });
+
+            if (sessaoAtual.nivel === 1 || sessaoAtual.nivel === 0) {
+                membrosEquipeCache = lista.filter(m => m.nivel_acesso === 2 || m.nivel_acesso === 3);
+            } else if (sessaoAtual.nivel === 2) {
+                membrosEquipeCache = lista.filter(m => m.nivel_acesso === 2 || m.nivel_acesso === 3);
+            } else {
+                membrosEquipeCache = [];
             }
         }
 
@@ -822,7 +879,7 @@
 
             if (!sessaoAtual.escritorio_id && sessaoAtual.nivel !== 0) {
                 tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#888; padding:24px;">Cadastre o seu escritório ou aceite um convite para visualizar os indicadores.</td></tr>';
-                tbodyLanc.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#888; padding:20px;">Nenhum lançamento disponível.</td></tr>';
+                tbodyLanc.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888; padding:20px;">Nenhum lançamento disponível.</td></tr>';
                 return;
             }
 
@@ -834,8 +891,13 @@
             let queryProd = supabaseClient.from('ES_producao').select('*').eq('mes_ano', mesAno).order('data_referencia', { ascending: false });
 
             if (visao === 'minha') {
-                queryMetas = queryMetas.eq('utilizador_id', sessaoAtual.usuario_id);
-                queryProd = queryProd.eq('usuario_id', sessaoAtual.usuario_id);
+                if (sessaoAtual.nivel === 2 && sessaoAtual.escritorio_id) {
+                    queryMetas = queryMetas.eq('escritorio_id', sessaoAtual.escritorio_id);
+                    queryProd = queryProd.eq('escritorio_id', sessaoAtual.escritorio_id);
+                } else {
+                    queryMetas = queryMetas.eq('utilizador_id', sessaoAtual.usuario_id);
+                    queryProd = queryProd.eq('usuario_id', sessaoAtual.usuario_id);
+                }
             } else if (visao === 'todos_escritorios') {
                 const ids = sessaoAtual.escritorios_master.map(e => e.id);
                 if (ids.length > 0) {
@@ -931,7 +993,7 @@
             }
 
             if (listaProd.length === 0) {
-                tbodyLanc.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#888; padding:20px;">Nenhum lançamento registrado neste período.</td></tr>';
+                tbodyLanc.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888; padding:20px;">Nenhum lançamento registrado neste período.</td></tr>';
             } else {
                 tbodyLanc.innerHTML = '';
                 listaProd.forEach(p => {
@@ -939,10 +1001,12 @@
                         ? `${formatadorQtd.format(p.quantidade || 0)} un.`
                         : formatadorBRL.format(p.valor || 0);
                     const prodFmt = `${p.classe_nome} &gt; ${p.item_nome}${p.subitem_nome ? ` &gt; ${p.subitem_nome}` : ''}`;
+                    const nomeAtribuido = mapaUsuariosNomes[p.usuario_id] || 'Equipe';
 
                     tbodyLanc.innerHTML += `
                         <tr>
                             <td>${formatarDataBr(p.data_referencia)}</td>
+                            <td style="color:#fff; font-weight:600;">${nomeAtribuido}</td>
                             <td>${prodFmt}</td>
                             <td>${p.status_item || 'Realizado'}</td>
                             <td style="color:#00ff88; font-weight:bold;">${valFmt}</td>
@@ -959,6 +1023,8 @@
                 Swal.fire('Atenção', 'Vincule um escritório antes de realizar lançamentos.', 'warning');
                 return;
             }
+
+            await carregarMembrosEquipeAtribuicao();
 
             const { data: classes } = await supabaseClient
                 .from('tv_catalogo_classes')
@@ -1012,6 +1078,29 @@
                 `<option value="${st}">${st}</option>`
             ).join('');
 
+            let htmlAtribuicao = '';
+            const podeAtribuir = sessaoAtual.nivel === 0 || sessaoAtual.nivel === 1 || sessaoAtual.nivel === 2;
+            if (podeAtribuir) {
+                const opcoesResp = [];
+                if (sessaoAtual.nivel === 2) {
+                    opcoesResp.push(`<option value="${sessaoAtual.usuario_id}">${mapaUsuariosNomes[sessaoAtual.usuario_id] || 'Eu'} (Gerente)</option>`);
+                }
+                membrosEquipeCache.forEach(m => {
+                    if (!opcoesResp.some(o => o.includes(`value="${m.usuario_id}"`))) {
+                        opcoesResp.push(`<option value="${m.usuario_id}">${m.nome} (${formatarPapelNivel(m.nivel_acesso)})</option>`);
+                    }
+                });
+                if (opcoesResp.length === 0) {
+                    opcoesResp.push(`<option value="${sessaoAtual.usuario_id}">${mapaUsuariosNomes[sessaoAtual.usuario_id] || 'Eu'}</option>`);
+                }
+                htmlAtribuicao = `
+                    <div style="text-align:left; margin-bottom:10px;">
+                        <label style="font-size:0.8rem; color:#aaa;">Atribuir Produção a (Gerente / Assessor)</label>
+                        <select id="swal-lanc-responsavel" class="swal2-input" style="width:85%; font-size:0.85rem;">${opcoesResp.join('')}</select>
+                    </div>
+                `;
+            }
+
             const { value: formValues } = await Swal.fire({
                 title: 'Novo Lançamento de Produção',
                 html: `
@@ -1019,6 +1108,7 @@
                         <label style="font-size:0.8rem; color:#aaa;">Data do Lançamento</label>
                         <input id="swal-lanc-data" type="date" class="swal2-input" value="${hojeIso}" style="width:85%;">
                     </div>
+                    ${htmlAtribuicao}
                     <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">Produto / Item do Catálogo</label>
                         <select id="swal-lanc-prod" class="swal2-input" style="width:85%; font-size:0.85rem;">${htmlProd}</select>
@@ -1038,6 +1128,8 @@
                     const dataRef = document.getElementById('swal-lanc-data').value;
                     const statusItem = document.getElementById('swal-lanc-status').value;
                     const quantia = parseNumeroBr(document.getElementById('swal-lanc-valor').value);
+                    const respEl = document.getElementById('swal-lanc-responsavel');
+                    const usuarioAtribuido = respEl ? respEl.value : sessaoAtual.usuario_id;
 
                     if (!dataRef || isNaN(idx) || !opcoesProduto[idx] || quantia <= 0) {
                         Swal.showValidationMessage('Preencha a data, o produto e um valor/quantidade maior que zero.');
@@ -1049,7 +1141,7 @@
 
                     return {
                         escritorio_id: escAlvo,
-                        usuario_id: sessaoAtual.usuario_id,
+                        usuario_id: usuarioAtribuido,
                         data_referencia: dataRef,
                         mes_ano: mesRef,
                         classe_nome: escolhido.classe_nome,
@@ -1079,7 +1171,7 @@
             Swal.fire({
                 icon: 'success',
                 title: 'Lançamento registrado!',
-                text: 'Os indicadores do painel foram atualizados.',
+                text: 'A produção foi atribuída e os indicadores foram atualizados.',
                 background: '#111', color: '#fff', confirmButtonColor: '#00ff88',
                 timer: 1400, showConfirmButton: false
             });
