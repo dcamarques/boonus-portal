@@ -26,7 +26,7 @@
             color: var(--text-color);
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             margin: 0;
-            display: flex;
+            display: none;
             min-height: 100vh;
             flex-direction: column;
         }
@@ -119,6 +119,11 @@
             cursor: pointer; text-transform: uppercase;
         }
         .btn-primary:hover { opacity: 0.88; }
+        .btn-del-row {
+            background: #2a1111; color: #ff6666; border: 1px solid #552222;
+            padding: 5px 9px; border-radius: 6px; cursor: pointer; font-size: 0.78rem;
+        }
+        .btn-del-row:hover { border-color: var(--danger); color: #fff; }
 
         .kpi-grid {
             display: grid;
@@ -241,8 +246,8 @@
         <div class="kpi-grid">
             <div class="kpi-card">
                 <div class="kpi-label">Total Realizado (Financeiro)</div>
-                <div class="kpi-value" id="kpi-realizado-valor">R$ 0</div>
-                <div class="kpi-sub" id="kpi-meta-valor">Meta: R$ 0</div>
+                <div class="kpi-value" id="kpi-realizado-valor">R$ 0,00</div>
+                <div class="kpi-sub" id="kpi-meta-valor">Meta: R$ 0,00</div>
             </div>
             <div class="kpi-card">
                 <div class="kpi-label">Total Realizado (Unidades)</div>
@@ -281,6 +286,31 @@
             </div>
         </div>
 
+        <div class="section-box">
+            <div class="section-header">
+                <h2 class="section-title">Lançamentos do Período</h2>
+            </div>
+
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Data</th>
+                            <th>Produto</th>
+                            <th>Status</th>
+                            <th>Valor / Qtd</th>
+                            <th style="width: 70px;">Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabela-lancamentos">
+                        <tr>
+                            <td colspan="5" style="text-align:center; color:#888; padding:20px;">Nenhum lançamento no período.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
     </main>
 
     <script>
@@ -297,9 +327,27 @@
             escritorios_master: []
         };
         let convitesPendentesCache = [];
+        let catalogoLancamentoCache = [];
 
-        const formatadorBRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0, maximumFractionDigits: 0 });
-        const formatadorQtd = new Intl.NumberFormat('pt-BR', { style: 'decimal' });
+        const formatadorBRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const formatadorQtd = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+        function formatarDataBr(isoDate) {
+            if (!isoDate) return '-';
+            const partes = String(isoDate).slice(0, 10).split('-');
+            if (partes.length !== 3) return isoDate;
+            return `${partes[2]}/${partes[1]}/${partes[0]}`;
+        }
+
+        function parseNumeroBr(valorStr) {
+            if (typeof valorStr === 'number') return isNaN(valorStr) ? 0 : valorStr;
+            const limpo = String(valorStr || '')
+                .replace(/[R$\s]/g, '')
+                .replace(/\./g, '')
+                .replace(',', '.');
+            const num = parseFloat(limpo);
+            return isNaN(num) ? 0 : num;
+        }
 
         function gerarSlug(texto) {
             return texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
@@ -770,8 +818,11 @@
 
         async function carregarDadosDashboard() {
             const tbody = document.getElementById('tabela-performance');
+            const tbodyLanc = document.getElementById('tabela-lancamentos');
+
             if (!sessaoAtual.escritorio_id && sessaoAtual.nivel !== 0) {
                 tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#888; padding:24px;">Cadastre o seu escritório ou aceite um convite para visualizar os indicadores.</td></tr>';
+                tbodyLanc.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#888; padding:20px;">Nenhum lançamento disponível.</td></tr>';
                 return;
             }
 
@@ -780,32 +831,31 @@
             const visao = (visaoSelect && visaoSelect.value) ? visaoSelect.value : 'minha';
 
             let queryMetas = supabaseClient.from('tv_metas_consultor').select('*').eq('mes_ano', mesAno);
+            let queryProd = supabaseClient.from('ES_producao').select('*').eq('mes_ano', mesAno).order('data_referencia', { ascending: false });
 
             if (visao === 'minha') {
                 queryMetas = queryMetas.eq('utilizador_id', sessaoAtual.usuario_id);
+                queryProd = queryProd.eq('usuario_id', sessaoAtual.usuario_id);
             } else if (visao === 'todos_escritorios') {
                 const ids = sessaoAtual.escritorios_master.map(e => e.id);
-                if (ids.length > 0) queryMetas = queryMetas.in('escritorio_id', ids);
+                if (ids.length > 0) {
+                    queryMetas = queryMetas.in('escritorio_id', ids);
+                    queryProd = queryProd.in('escritorio_id', ids);
+                }
             } else {
                 queryMetas = queryMetas.eq('escritorio_id', visao);
+                queryProd = queryProd.eq('escritorio_id', visao);
             }
 
-            const { data: metas } = await queryMetas;
+            const [{ data: metas }, { data: producao }] = await Promise.all([queryMetas, queryProd]);
             const listaMetas = metas || [];
-
-            if (listaMetas.length === 0) {
-                document.getElementById('kpi-realizado-valor').textContent = 'R$ 0';
-                document.getElementById('kpi-meta-valor').textContent = 'Meta: R$ 0';
-                document.getElementById('kpi-realizado-qtd').textContent = '0';
-                document.getElementById('kpi-meta-qtd').textContent = 'Meta: 0 un.';
-                document.getElementById('kpi-percentual').textContent = '0%';
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#888; padding:24px;">Nenhuma meta encontrada para este período/visão.</td></tr>';
-                return;
-            }
+            const listaProd = producao || [];
 
             const agrupado = {};
             let totalMetaValor = 0;
             let totalMetaQtd = 0;
+            let totalRealValor = 0;
+            let totalRealQtd = 0;
 
             listaMetas.forEach(m => {
                 const chave = `${m.classe_nome}|${m.item_nome}|${m.subitem_nome || ''}|${m.tipo_medida}`;
@@ -825,38 +875,234 @@
                 else totalMetaQtd += valMeta;
             });
 
+            listaProd.forEach(p => {
+                const valReal = p.tipo_medida === 'quantidade' ? Number(p.quantidade || 0) : Number(p.valor || 0);
+                if (p.tipo_medida === 'quantidade') totalRealQtd += valReal;
+                else totalRealValor += valReal;
+
+                const chave = `${p.classe_nome}|${p.item_nome}|${p.subitem_nome || ''}|${p.tipo_medida}`;
+                if (!agrupado[chave]) {
+                    agrupado[chave] = {
+                        classe: p.classe_nome,
+                        item: p.item_nome,
+                        subitem: p.subitem_nome,
+                        tipo: p.tipo_medida,
+                        meta: 0,
+                        realizado: 0
+                    };
+                }
+                agrupado[chave].realizado += valReal;
+            });
+
+            const atingimentoGeral = totalMetaValor > 0
+                ? Math.min(100, Math.round((totalRealValor / totalMetaValor) * 100))
+                : (totalMetaQtd > 0 ? Math.min(100, Math.round((totalRealQtd / totalMetaQtd) * 100)) : 0);
+
+            document.getElementById('kpi-realizado-valor').textContent = formatadorBRL.format(totalRealValor);
             document.getElementById('kpi-meta-valor').textContent = `Meta: ${formatadorBRL.format(totalMetaValor)}`;
+            document.getElementById('kpi-realizado-qtd').textContent = formatadorQtd.format(totalRealQtd);
             document.getElementById('kpi-meta-qtd').textContent = `Meta: ${formatadorQtd.format(totalMetaQtd)} un.`;
+            document.getElementById('kpi-percentual').textContent = `${atingimentoGeral}%`;
 
-            tbody.innerHTML = '';
-            Object.values(agrupado).forEach(row => {
-                const pct = row.meta > 0 ? Math.min(100, Math.round((row.realizado / row.meta) * 100)) : 0;
-                const metaFmt = row.tipo === 'valor' ? formatadorBRL.format(row.meta) : `${formatadorQtd.format(row.meta)} un.`;
-                const realFmt = row.tipo === 'valor' ? formatadorBRL.format(row.realizado) : `${formatadorQtd.format(row.realizado)} un.`;
-                const subLabel = row.subitem ? ` > ${row.subitem}` : '';
+            const linhasPerf = Object.values(agrupado);
+            if (linhasPerf.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#888; padding:24px;">Nenhuma meta ou lançamento encontrado para este período/visão.</td></tr>';
+            } else {
+                tbody.innerHTML = '';
+                linhasPerf.forEach(row => {
+                    const pct = row.meta > 0 ? Math.min(100, Math.round((row.realizado / row.meta) * 100)) : (row.realizado > 0 ? 100 : 0);
+                    const metaFmt = row.tipo === 'valor' ? formatadorBRL.format(row.meta) : `${formatadorQtd.format(row.meta)} un.`;
+                    const realFmt = row.tipo === 'valor' ? formatadorBRL.format(row.realizado) : `${formatadorQtd.format(row.realizado)} un.`;
+                    const subLabel = row.subitem ? ` > ${row.subitem}` : '';
 
-                tbody.innerHTML += `
-                    <tr>
-                        <td><strong>${row.classe}</strong> &gt; ${row.item}${subLabel}</td>
-                        <td style="text-transform:uppercase; font-size:0.72rem; color:#888;">${row.tipo}</td>
-                        <td style="color:#ffbb33; font-weight:bold;">${metaFmt}</td>
-                        <td style="color:#00ff88; font-weight:bold;">${realFmt}</td>
-                        <td>
-                            <div style="font-size:0.75rem; color:#aaa;">${pct}%</div>
-                            <div class="progress-bg"><div class="progress-fill" style="width:${pct}%;"></div></div>
-                        </td>
-                    </tr>
-                `;
+                    tbody.innerHTML += `
+                        <tr>
+                            <td><strong>${row.classe}</strong> &gt; ${row.item}${subLabel}</td>
+                            <td style="text-transform:uppercase; font-size:0.72rem; color:#888;">${row.tipo}</td>
+                            <td style="color:#ffbb33; font-weight:bold;">${metaFmt}</td>
+                            <td style="color:#00ff88; font-weight:bold;">${realFmt}</td>
+                            <td>
+                                <div style="font-size:0.75rem; color:#aaa;">${pct}%</div>
+                                <div class="progress-bg"><div class="progress-fill" style="width:${pct}%;"></div></div>
+                            </td>
+                        </tr>
+                    `;
+                });
+            }
+
+            if (listaProd.length === 0) {
+                tbodyLanc.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#888; padding:20px;">Nenhum lançamento registrado neste período.</td></tr>';
+            } else {
+                tbodyLanc.innerHTML = '';
+                listaProd.forEach(p => {
+                    const valFmt = p.tipo_medida === 'quantidade'
+                        ? `${formatadorQtd.format(p.quantidade || 0)} un.`
+                        : formatadorBRL.format(p.valor || 0);
+                    const prodFmt = `${p.classe_nome} &gt; ${p.item_nome}${p.subitem_nome ? ` &gt; ${p.subitem_nome}` : ''}`;
+
+                    tbodyLanc.innerHTML += `
+                        <tr>
+                            <td>${formatarDataBr(p.data_referencia)}</td>
+                            <td>${prodFmt}</td>
+                            <td>${p.status_item || 'Realizado'}</td>
+                            <td style="color:#00ff88; font-weight:bold;">${valFmt}</td>
+                            <td><button class="btn-del-row" onclick="excluirLancamento('${p.id}')" title="Excluir lançamento">✕</button></td>
+                        </tr>
+                    `;
+                });
+            }
+        }
+
+        async function abrirModalNovoLancamento() {
+            const escAlvo = sessaoAtual.escritorio_id || (sessaoAtual.escritorios_master[0] && sessaoAtual.escritorios_master[0].id);
+            if (!escAlvo) {
+                Swal.fire('Atenção', 'Vincule um escritório antes de realizar lançamentos.', 'warning');
+                return;
+            }
+
+            const { data: classes } = await supabaseClient
+                .from('tv_catalogo_classes')
+                .select('id, nome, opcoes_status, tv_catalogo_itens(id, nome, tipo_medida, tv_catalogo_subitens(id, nome))')
+                .eq('grupo_id', escAlvo);
+
+            catalogoLancamentoCache = classes || [];
+
+            if (catalogoLancamentoCache.length === 0) {
+                Swal.fire({
+                    icon: 'info',
+                    title: 'Catálogo vazio',
+                    text: 'Cadastre classes e itens no menu Catálogo antes de lançar produção.',
+                    background: '#111', color: '#fff', confirmButtonColor: '#00ff88'
+                });
+                return;
+            }
+
+            const opcoesProduto = [];
+            const conjuntoStatus = new Set(['Realizado']);
+
+            catalogoLancamentoCache.forEach(cls => {
+                if (Array.isArray(cls.opcoes_status)) {
+                    cls.opcoes_status.forEach(st => conjuntoStatus.add(st));
+                }
+                (cls.tv_catalogo_itens || []).forEach(item => {
+                    opcoesProduto.push({
+                        label: `${cls.nome} > ${item.nome}`,
+                        classe_nome: cls.nome,
+                        item_nome: item.nome,
+                        subitem_nome: '',
+                        tipo_medida: item.tipo_medida || 'valor'
+                    });
+                    (item.tv_catalogo_subitens || []).forEach(sub => {
+                        opcoesProduto.push({
+                            label: `${cls.nome} > ${item.nome} > ${sub.nome}`,
+                            classe_nome: cls.nome,
+                            item_nome: item.nome,
+                            subitem_nome: sub.nome,
+                            tipo_medida: item.tipo_medida || 'valor'
+                        });
+                    });
+                });
+            });
+
+            const hojeIso = new Date().toISOString().slice(0, 10);
+            const htmlProd = opcoesProduto.map((op, idx) =>
+                `<option value="${idx}">${op.label} (${op.tipo_medida === 'quantidade' ? 'Qtd' : 'R$'})</option>`
+            ).join('');
+            const htmlStatus = Array.from(conjuntoStatus).map(st =>
+                `<option value="${st}">${st}</option>`
+            ).join('');
+
+            const { value: formValues } = await Swal.fire({
+                title: 'Novo Lançamento de Produção',
+                html: `
+                    <div style="text-align:left; margin-bottom:10px;">
+                        <label style="font-size:0.8rem; color:#aaa;">Data do Lançamento</label>
+                        <input id="swal-lanc-data" type="date" class="swal2-input" value="${hojeIso}" style="width:85%;">
+                    </div>
+                    <div style="text-align:left; margin-bottom:10px;">
+                        <label style="font-size:0.8rem; color:#aaa;">Produto / Item do Catálogo</label>
+                        <select id="swal-lanc-prod" class="swal2-input" style="width:85%; font-size:0.85rem;">${htmlProd}</select>
+                    </div>
+                    <div style="text-align:left; margin-bottom:10px;">
+                        <label style="font-size:0.8rem; color:#aaa;">Status</label>
+                        <select id="swal-lanc-status" class="swal2-input" style="width:85%;">${htmlStatus}</select>
+                    </div>
+                    <div style="text-align:left;">
+                        <label style="font-size:0.8rem; color:#aaa;">Valor (R$) ou Quantidade</label>
+                        <input id="swal-lanc-valor" type="text" class="swal2-input" placeholder="Ex: 150.000,00 ou 5" style="width:85%;">
+                    </div>
+                `,
+                background: '#111', color: '#fff', confirmButtonColor: '#00ff88',
+                preConfirm: () => {
+                    const idx = parseInt(document.getElementById('swal-lanc-prod').value, 10);
+                    const dataRef = document.getElementById('swal-lanc-data').value;
+                    const statusItem = document.getElementById('swal-lanc-status').value;
+                    const quantia = parseNumeroBr(document.getElementById('swal-lanc-valor').value);
+
+                    if (!dataRef || isNaN(idx) || !opcoesProduto[idx] || quantia <= 0) {
+                        Swal.showValidationMessage('Preencha a data, o produto e um valor/quantidade maior que zero.');
+                        return null;
+                    }
+
+                    const escolhido = opcoesProduto[idx];
+                    const mesRef = dataRef.slice(0, 7);
+
+                    return {
+                        escritorio_id: escAlvo,
+                        usuario_id: sessaoAtual.usuario_id,
+                        data_referencia: dataRef,
+                        mes_ano: mesRef,
+                        classe_nome: escolhido.classe_nome,
+                        item_nome: escolhido.item_nome,
+                        subitem_nome: escolhido.subitem_nome || null,
+                        status_item: statusItem,
+                        tipo_medida: escolhido.tipo_medida,
+                        valor: escolhido.tipo_medida === 'valor' ? quantia : 0,
+                        quantidade: escolhido.tipo_medida === 'quantidade' ? quantia : 0
+                    };
+                }
+            });
+
+            if (!formValues) return;
+
+            const { error } = await supabaseClient.from('ES_producao').insert([formValues]);
+            if (error) {
+                Swal.fire('Erro ao salvar lançamento', error.message, 'error');
+                return;
+            }
+
+            if (document.getElementById('filtro-mes').value !== formValues.mes_ano) {
+                document.getElementById('filtro-mes').value = formValues.mes_ano;
+            }
+
+            await carregarDadosDashboard();
+            Swal.fire({
+                icon: 'success',
+                title: 'Lançamento registrado!',
+                text: 'Os indicadores do painel foram atualizados.',
+                background: '#111', color: '#fff', confirmButtonColor: '#00ff88',
+                timer: 1400, showConfirmButton: false
             });
         }
 
-        function abrirModalNovoLancamento() {
-            Swal.fire({
-                icon: 'info',
-                title: 'Novo Lançamento',
-                text: 'Pronto para conectar com a tabela ES_producao no próximo passo da nossa sequência.',
-                background: '#111', color: '#fff', confirmButtonColor: '#00ff88'
+        async function excluirLancamento(id) {
+            const res = await Swal.fire({
+                title: 'Excluir lançamento?',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#ff4444',
+                confirmButtonText: 'Sim, excluir',
+                cancelButtonText: 'Cancelar',
+                background: '#111', color: '#fff'
             });
+            if (!res.isConfirmed) return;
+
+            const { error } = await supabaseClient.from('ES_producao').delete().eq('id', id);
+            if (error) {
+                Swal.fire('Erro', error.message, 'error');
+                return;
+            }
+            await carregarDadosDashboard();
         }
 
         async function sair() {
