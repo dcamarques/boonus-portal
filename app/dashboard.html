@@ -574,20 +574,20 @@
             document.getElementById('orelha-lancamentos').classList.toggle('ativo', !isDash);
         }
 
-        function obterSinalizacaoFarol(pct, meta) {
+        function obterSinalizacaoFarol(pct, meta, pctIdeal = 0) {
             if (!meta || meta <= 0) {
-                return { bolaClass: 'farol-vermelho', barraClass: 'barra-vermelho', titulo: 'Sem meta definida' };
+                return { bolaClass: 'farol-verde', barraClass: 'barra-verde', titulo: 'Sem meta (Verde)' };
             }
             if (pct >= 100) {
                 return { bolaClass: 'farol-verde', barraClass: 'barra-verde', titulo: 'Atingido (>= 100%)' };
             }
-            if (pct >= 70) {
-                return { bolaClass: 'farol-amarelo', barraClass: 'barra-amarelo', titulo: 'Entre 70% e 99%' };
+            if (pct >= 70 || pct >= pctIdeal) {
+                return { bolaClass: 'farol-amarelo', barraClass: 'barra-amarelo', titulo: 'No ritmo do running / >= 70%' };
             }
             if (pct >= 50) {
                 return { bolaClass: 'farol-laranja', barraClass: 'barra-laranja', titulo: 'Entre 50% e 69%' };
             }
-            return { bolaClass: 'farol-vermelho', barraClass: 'barra-vermelho', titulo: 'Abaixo de 50%' };
+            return { bolaClass: 'farol-vermelho', barraClass: 'barra-vermelho', titulo: 'Abaixo de 50% e abaixo do running' };
         }
 
         function formatarDataBr(isoDate) {
@@ -1323,7 +1323,7 @@
 
                     const atingido = metaItem > 0 && realizadoTotalItem >= metaItem;
                     const noRunning = metaItem > 0 && pctItem >= ritmoInfo.pctIdeal;
-                    const farol = obterSinalizacaoFarol(pctItem, metaItem);
+                    const farol = obterSinalizacaoFarol(pctItem, metaItem, ritmoInfo.pctIdeal);
 
                     cartoesItens.push({
                         classe: cls.nome,
