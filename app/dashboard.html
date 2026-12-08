@@ -164,7 +164,7 @@
 
         .kpi-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
             gap: 14px;
             margin-bottom: 20px;
         }
@@ -175,10 +175,14 @@
             border-radius: 12px;
             padding: 16px;
         }
-        .kpi-card.unidades { border-top-color: var(--warn); }
+        .kpi-card.running { border-top-color: var(--info); }
+        .kpi-card.ritmo { border-top-color: var(--warn); }
         .kpi-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
         .kpi-value { font-size: 1.45rem; font-weight: 800; color: #fff; margin-top: 6px; }
-        .kpi-sub { font-size: 0.76rem; color: #bbb; margin-top: 5px; }
+        .kpi-sub { font-size: 0.78rem; color: #bbb; margin-top: 6px; line-height: 1.35; }
+        .kpi-destaque-pct { color: var(--neon-color); font-weight: 700; }
+        .kpi-card.running .kpi-destaque-pct { color: var(--info); }
+        .kpi-card.ritmo .kpi-destaque-pct { color: var(--warn); }
 
         .section-box {
             background: var(--card-bg);
@@ -193,6 +197,30 @@
             border-bottom: 1px solid #2d2d2d; padding-bottom: 10px; margin-bottom: 16px;
         }
         .section-title { font-size: 0.95rem; color: var(--neon-color); margin: 0; text-transform: uppercase; letter-spacing: 0.8px; }
+
+        /* Resumo geral por classe (compacto) */
+        .classes-resumo-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 12px;
+        }
+        .classe-resumo-card {
+            background: #101010;
+            border: 1px solid #262626;
+            border-radius: 10px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .classe-resumo-nome { font-size: 0.88rem; font-weight: 700; color: #fff; }
+        .classe-resumo-linha {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.78rem;
+            color: #bbb;
+        }
+        .classe-resumo-linha strong { color: var(--neon-color); }
 
         /* Cartões limpos por item */
         .itens-grid {
@@ -405,19 +433,28 @@
         <section class="painel-orelha ativo" id="orelha-dashboard">
             <div class="kpi-grid">
                 <div class="kpi-card">
-                    <div class="kpi-label">Total Realizado (Financeiro)</div>
-                    <div class="kpi-value" id="kpi-realizado-valor">R$ 0,00</div>
-                    <div class="kpi-sub" id="kpi-meta-valor">Meta: R$ 0,00</div>
+                    <div class="kpi-label">Itens Atingidos</div>
+                    <div class="kpi-value" id="kpi-itens-atingidos">0 / 0</div>
+                    <div class="kpi-sub">Participação: <span class="kpi-destaque-pct" id="kpi-pct-atingidos">0%</span> dos itens existentes</div>
                 </div>
-                <div class="kpi-card unidades">
-                    <div class="kpi-label">Total Realizado (Unidades)</div>
-                    <div class="kpi-value" id="kpi-realizado-qtd">0</div>
-                    <div class="kpi-sub" id="kpi-meta-qtd">Meta: 0 un.</div>
+                <div class="kpi-card running">
+                    <div class="kpi-label">Itens no Running</div>
+                    <div class="kpi-value" id="kpi-itens-running">0 / 0</div>
+                    <div class="kpi-sub">Participação: <span class="kpi-destaque-pct" id="kpi-pct-running">0%</span> dos itens existentes</div>
                 </div>
-                <div class="kpi-card">
-                    <div class="kpi-label">Atingimento Geral</div>
-                    <div class="kpi-value" id="kpi-percentual">0%</div>
-                    <div class="kpi-sub" id="kpi-escritorio-ativo">Escritório: Não vinculado</div>
+                <div class="kpi-card ritmo">
+                    <div class="kpi-label">Ritmo Ideal (Dias Úteis)</div>
+                    <div class="kpi-value" id="kpi-ritmo-ideal">0%</div>
+                    <div class="kpi-sub" id="kpi-detalhe-dias-uteis">Calculando dias úteis...</div>
+                </div>
+            </div>
+
+            <div class="section-box">
+                <div class="section-header">
+                    <h2 class="section-title">Visão Geral por Classe</h2>
+                </div>
+                <div class="classes-resumo-grid" id="grid-resumo-classes">
+                    <div style="color:#888; font-size:0.85rem;">Carregando classes...</div>
                 </div>
             </div>
 
@@ -494,6 +531,7 @@
         let mapaUsuariosNomes = {};
         let mapaEscritoriosNomes = {};
         let lancamentosPeriodoCache = [];
+        let feriadosPorAnoCache = {};
 
         const formatadorBRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
         const formatadorQtd = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -541,6 +579,83 @@
             if (n === 1) return 'Master';
             if (n === 2) return 'Gerente';
             return 'Assessor';
+        }
+
+        // Consulta feriados nacionais em base pública (BrasilAPI) com fallback nacional fixo
+        async function obterFeriadosNacionais(ano) {
+            const anoNum = parseInt(ano, 10);
+            if (feriadosPorAnoCache[anoNum]) return feriadosPorAnoCache[anoNum];
+
+            const fixos = new Set([
+                `${anoNum}-01-01`, // Confraternização Universal
+                `${anoNum}-04-21`, // Tiradentes
+                `${anoNum}-05-01`, // Dia do Trabalho
+                `${anoNum}-09-07`, // Independência do Brasil
+                `${anoNum}-10-12`, // Nossa Senhora Aparecida
+                `${anoNum}-11-02`, // Finados
+                `${anoNum}-11-15`, // Proclamação da República
+                `${anoNum}-11-20`, // Dia Nacional de Zumbi e da Consciência Negra
+                `${anoNum}-12-25`  // Natal
+            ]);
+
+            try {
+                const resp = await fetch(`https://brasilapi.com.br/api/feriados/v1/${anoNum}`);
+                if (resp.ok) {
+                    const lista = await resp.json();
+                    const setDatas = new Set(fixos);
+                    (lista || []).forEach(f => {
+                        if (f && f.date) setDatas.add(String(f.date).slice(0, 10));
+                    });
+                    feriadosPorAnoCache[anoNum] = setDatas;
+                    return setDatas;
+                }
+            } catch (e) {
+                console.warn('Fallback de feriados nacionais ativado:', e.message);
+            }
+
+            feriadosPorAnoCache[anoNum] = fixos;
+            return fixos;
+        }
+
+        async function calcularRitmoDiasUteis(mesAnoStr) {
+            const [anoStr, mesStr] = String(mesAnoStr || '').split('-');
+            const ano = parseInt(anoStr, 10);
+            const mesIdx = parseInt(mesStr, 10) - 1;
+            if (isNaN(ano) || isNaN(mesIdx)) {
+                return { pctIdeal: 0, diasUteisMes: 0, diasUteisDecorridos: 0 };
+            }
+
+            const feriados = await obterFeriadosNacionais(ano);
+            const ultimoDia = new Date(ano, mesIdx + 1, 0).getDate();
+
+            const hoje = new Date();
+            const hojeStr = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
+            const mesAtualStr = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
+
+            let diasUteisMes = 0;
+            let diasUteisDecorridos = 0;
+
+            for (let dia = 1; dia <= ultimoDia; dia++) {
+                const dt = new Date(ano, mesIdx, dia);
+                const dow = dt.getDay(); // 0 = dom, 6 = sab
+                const iso = `${ano}-${String(mesIdx + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+                const ehDiaUtil = dow >= 1 && dow <= 5 && !feriados.has(iso);
+
+                if (ehDiaUtil) {
+                    diasUteisMes++;
+                    if (mesAnoStr < mesAtualStr) {
+                        diasUteisDecorridos++;
+                    } else if (mesAnoStr === mesAtualStr && iso <= hojeStr) {
+                        diasUteisDecorridos++;
+                    }
+                }
+            }
+
+            const pctIdeal = diasUteisMes > 0
+                ? Math.min(100, Math.round((diasUteisDecorridos / diasUteisMes) * 100))
+                : 0;
+
+            return { pctIdeal, diasUteisMes, diasUteisDecorridos };
         }
 
         function esconderLoader() {
@@ -820,7 +935,7 @@
 
             if ((!perfil || !perfil.escritorio_id) && nivelAtual !== 0) {
                 document.getElementById('banner-onboarding').style.display = 'flex';
-                document.getElementById('kpi-escritorio-ativo').textContent = 'Escritório: Não vinculado';
+                document.getElementById('kpi-detalhe-dias-uteis').textContent = 'Escritório: Não vinculado';
 
                 if (convitesPendentesCache.length > 0) {
                     await abrirModalConvites();
@@ -843,7 +958,7 @@
                 }
             } else if (perfil && perfil.escritorio_id) {
                 const nomeEsc = mapaEscritoriosNomes[perfil.escritorio_id] || 'Vinculado';
-                document.getElementById('kpi-escritorio-ativo').textContent = `Escritório: ${nomeEsc}`;
+                document.getElementById('kpi-detalhe-dias-uteis').textContent = `Escritório: ${nomeEsc}`;
             }
         }
 
@@ -1082,10 +1197,12 @@
 
         async function carregarDadosDashboard() {
             const gridCartoes = document.getElementById('grid-cartoes-itens');
+            const gridClasses = document.getElementById('grid-resumo-classes');
             const tbodyLanc = document.getElementById('tabela-lancamentos');
 
             if (!sessaoAtual.escritorio_id && sessaoAtual.nivel !== 0) {
                 gridCartoes.innerHTML = '<div style="color:#888; font-size:0.85rem;">Cadastre o seu escritório ou aceite um convite para visualizar os indicadores.</div>';
+                gridClasses.innerHTML = '<div style="color:#888; font-size:0.85rem;">Sem escritório vinculado.</div>';
                 tbodyLanc.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#888; padding:20px;">Nenhum lançamento disponível.</td></tr>';
                 return;
             }
@@ -1112,49 +1229,34 @@
                 queryProd = queryProd.in('escritorio_id', escEscopo);
             }
 
-            const [{ data: metas }, { data: producao }, classesCatalogo] = await Promise.all([
+            const [{ data: metas }, { data: producao }, classesCatalogo, ritmoInfo] = await Promise.all([
                 queryMetas,
                 queryProd,
-                carregarCatalogoDoEscopo(escEscopo)
+                carregarCatalogoDoEscopo(escEscopo),
+                calcularRitmoDiasUteis(mesAno)
             ]);
 
             const listaMetas = metas || [];
             const listaProd = producao || [];
             lancamentosPeriodoCache = listaProd;
 
-            // Mapa de metas por (classe|item|subitem|tipo)
             const metasMap = {};
-            let totalMetaValor = 0;
-            let totalMetaQtd = 0;
-
             listaMetas.forEach(m => {
                 const subKey = (m.subitem_nome || '').trim();
                 const chave = `${m.classe_nome}|${m.item_nome}|${subKey}|${m.tipo_medida}`;
                 const valMeta = m.tipo_medida === 'valor' ? Number(m.meta_valor || 0) : Number(m.meta_quantidade || 0);
                 metasMap[chave] = (metasMap[chave] || 0) + valMeta;
-
-                if (!subKey) {
-                    if (m.tipo_medida === 'valor') totalMetaValor += valMeta;
-                    else totalMetaQtd += valMeta;
-                }
             });
 
-            // Mapa de realizados por (classe|item|subitem|tipo)
             const realMap = {};
-            let totalRealValor = 0;
-            let totalRealQtd = 0;
-
             listaProd.forEach(p => {
                 const subKey = (p.subitem_nome || '').trim();
                 const chave = `${p.classe_nome}|${p.item_nome}|${subKey}|${p.tipo_medida}`;
                 const valReal = p.tipo_medida === 'quantidade' ? Number(p.quantidade || 0) : Number(p.valor || 0);
                 realMap[chave] = (realMap[chave] || 0) + valReal;
-
-                if (p.tipo_medida === 'quantidade') totalRealQtd += valReal;
-                else totalRealValor += valReal;
             });
 
-            // Constrói cartões estritamente a partir dos itens existentes no catálogo
+            // Cartões estritamente baseados nos itens existentes no catálogo
             const cartoesItens = [];
             (classesCatalogo || []).forEach(cls => {
                 (cls.tv_catalogo_itens || []).forEach(item => {
@@ -1179,37 +1281,76 @@
                         });
                     });
 
+                    const pctItem = metaItem > 0
+                        ? Math.round((realizadoTotalItem / metaItem) * 100)
+                        : (realizadoTotalItem > 0 ? 100 : 0);
+
+                    const atingido = metaItem > 0 && realizadoTotalItem >= metaItem;
+                    const noRunning = metaItem > 0 && pctItem >= ritmoInfo.pctIdeal;
+
                     cartoesItens.push({
                         classe: cls.nome,
                         item: item.nome,
                         tipo,
                         meta: metaItem,
                         realizado: realizadoTotalItem,
+                        pct: pctItem,
+                        atingido,
+                        noRunning,
                         subitens: subitensDetalhe
                     });
                 });
             });
 
-            const atingimentoGeral = totalMetaValor > 0
-                ? Math.min(100, Math.round((totalRealValor / totalMetaValor) * 100))
-                : (totalMetaQtd > 0 ? Math.min(100, Math.round((totalRealQtd / totalMetaQtd) * 100)) : 0);
+            // Cálculo dos cards superiores em relação à quantidade de itens existentes
+            const totalItensExistentes = cartoesItens.length;
+            const qtdAtingidos = cartoesItens.filter(c => c.atingido).length;
+            const qtdRunning = cartoesItens.filter(c => c.noRunning).length;
 
-            document.getElementById('kpi-realizado-valor').textContent = formatadorBRL.format(totalRealValor);
-            document.getElementById('kpi-meta-valor').textContent = `Meta: ${formatadorBRL.format(totalMetaValor)}`;
-            document.getElementById('kpi-realizado-qtd').textContent = formatadorQtd.format(totalRealQtd);
-            document.getElementById('kpi-meta-qtd').textContent = `Meta: ${formatadorQtd.format(totalMetaQtd)} un.`;
-            document.getElementById('kpi-percentual').textContent = `${atingimentoGeral}%`;
+            const pctAtingidosSobreExistentes = totalItensExistentes > 0
+                ? Math.round((qtdAtingidos / totalItensExistentes) * 100)
+                : 0;
+            const pctRunningSobreExistentes = totalItensExistentes > 0
+                ? Math.round((qtdRunning / totalItensExistentes) * 100)
+                : 0;
 
+            document.getElementById('kpi-itens-atingidos').textContent = `${qtdAtingidos} / ${totalItensExistentes}`;
+            document.getElementById('kpi-pct-atingidos').textContent = `${pctAtingidosSobreExistentes}%`;
+            document.getElementById('kpi-itens-running').textContent = `${qtdRunning} / ${totalItensExistentes}`;
+            document.getElementById('kpi-pct-running').textContent = `${pctRunningSobreExistentes}%`;
+            document.getElementById('kpi-ritmo-ideal').textContent = `${ritmoInfo.pctIdeal}%`;
+            document.getElementById('kpi-detalhe-dias-uteis').textContent = `${ritmoInfo.diasUteisDecorridos} de ${ritmoInfo.diasUteisMes} dias úteis (feriados nacionais descontados)`;
+
+            // Resumo geral por classe
+            if (!catalogoClassesCache || catalogoClassesCache.length === 0) {
+                gridClasses.innerHTML = '<div style="color:#888; font-size:0.85rem;">Nenhuma classe cadastrada no catálogo.</div>';
+            } else {
+                gridClasses.innerHTML = '';
+                catalogoClassesCache.forEach(cls => {
+                    const itensDaClasse = cartoesItens.filter(c => c.classe === cls.nome);
+                    const totalCls = itensDaClasse.length;
+                    const atingidosCls = itensDaClasse.filter(c => c.atingido).length;
+                    const runningCls = itensDaClasse.filter(c => c.noRunning).length;
+                    const pctCls = totalCls > 0 ? Math.round((atingidosCls / totalCls) * 100) : 0;
+
+                    gridClasses.innerHTML += `
+                        <div class="classe-resumo-card">
+                            <div class="classe-resumo-nome">${cls.nome}</div>
+                            <div class="classe-resumo-linha"><span>Atingidos</span><strong>${atingidosCls}/${totalCls} (${pctCls}%)</strong></div>
+                            <div class="classe-resumo-linha"><span>No Running</span><strong style="color:var(--info);">${runningCls}/${totalCls}</strong></div>
+                        </div>
+                    `;
+                });
+            }
+
+            // Renderiza cartões por item
             if (cartoesItens.length === 0) {
                 gridCartoes.innerHTML = '<div style="color:#888; font-size:0.85rem;">Nenhum item cadastrado no catálogo ainda. Adicione itens em Catálogo para gerar os cartões.</div>';
             } else {
                 gridCartoes.innerHTML = '';
                 cartoesItens.forEach(c => {
                     const isQtd = c.tipo === 'quantidade';
-                    const pct = c.meta > 0
-                        ? Math.min(100, Math.round((c.realizado / c.meta) * 100))
-                        : (c.realizado > 0 ? 100 : 0);
-
+                    const barraPct = Math.min(100, Math.max(0, c.pct));
                     const metaFmt = isQtd ? `${formatadorQtd.format(c.meta)} un.` : formatadorBRL.format(c.meta);
                     const realFmt = isQtd ? `${formatadorQtd.format(c.realizado)} un.` : formatadorBRL.format(c.realizado);
                     const tagClass = isQtd ? 'tag-qtd' : 'tag-valor';
@@ -1260,11 +1401,11 @@
                                 </div>
                                 <div class="metrica-box">
                                     <span class="metrica-lbl">%</span>
-                                    <span class="metrica-val pct">${pct}%</span>
+                                    <span class="metrica-val pct">${c.pct}%</span>
                                 </div>
                             </div>
                             <div class="progress-bg">
-                                <div class="progress-fill" style="width:${pct}%;"></div>
+                                <div class="progress-fill" style="width:${barraPct}%;"></div>
                             </div>
                             ${subitensHtml}
                         </article>
