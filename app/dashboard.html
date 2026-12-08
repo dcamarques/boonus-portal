@@ -18,6 +18,7 @@
             --muted: #888;
             --border: #333;
             --warn: #ffbb33;
+            --amber-mid: #fb923c;
             --info: #60a5fa;
             --danger: #ff4444;
         }
@@ -243,6 +244,23 @@
             align-items: flex-start;
             gap: 8px;
         }
+        .item-card-titulo-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .farol-bola {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            flex-shrink: 0;
+            display: inline-block;
+        }
+        .farol-verde { background: #4ade80; box-shadow: 0 0 8px rgba(74, 222, 128, 0.75); }
+        .farol-amarelo { background: #ffbb33; box-shadow: 0 0 8px rgba(255, 187, 51, 0.75); }
+        .farol-laranja { background: #fb923c; box-shadow: 0 0 7px rgba(251, 146, 60, 0.65); }
+        .farol-vermelho { background: #ff4444; box-shadow: 0 0 8px rgba(255, 68, 68, 0.75); }
+
         .item-card-titulo {
             font-size: 0.94rem;
             font-weight: 700;
@@ -281,7 +299,11 @@
         .metrica-val.pct { color: #e5e7eb; }
 
         .progress-bg { width: 100%; height: 6px; background: #222; border-radius: 99px; overflow: hidden; }
-        .progress-fill { height: 100%; background: var(--neon-color); border-radius: 99px; }
+        .progress-fill { height: 100%; border-radius: 99px; }
+        .barra-verde { background: #4ade80; }
+        .barra-amarelo { background: #ffbb33; }
+        .barra-laranja { background: #fb923c; }
+        .barra-vermelho { background: #ff4444; }
 
         /* Destaque de subitens dentro do cartão */
         .subitens-bloco {
@@ -552,6 +574,22 @@
             document.getElementById('orelha-lancamentos').classList.toggle('ativo', !isDash);
         }
 
+        function obterSinalizacaoFarol(pct, meta) {
+            if (!meta || meta <= 0) {
+                return { bolaClass: 'farol-vermelho', barraClass: 'barra-vermelho', titulo: 'Sem meta definida' };
+            }
+            if (pct >= 100) {
+                return { bolaClass: 'farol-verde', barraClass: 'barra-verde', titulo: 'Atingido (>= 100%)' };
+            }
+            if (pct >= 70) {
+                return { bolaClass: 'farol-amarelo', barraClass: 'barra-amarelo', titulo: 'Entre 70% e 99%' };
+            }
+            if (pct >= 50) {
+                return { bolaClass: 'farol-laranja', barraClass: 'barra-laranja', titulo: 'Entre 50% e 69%' };
+            }
+            return { bolaClass: 'farol-vermelho', barraClass: 'barra-vermelho', titulo: 'Abaixo de 50%' };
+        }
+
         function formatarDataBr(isoDate) {
             if (!isoDate) return '-';
             const partes = String(isoDate).slice(0, 10).split('-');
@@ -581,21 +619,20 @@
             return 'Assessor';
         }
 
-        // Consulta feriados nacionais em base pública (BrasilAPI) com fallback nacional fixo
         async function obterFeriadosNacionais(ano) {
             const anoNum = parseInt(ano, 10);
             if (feriadosPorAnoCache[anoNum]) return feriadosPorAnoCache[anoNum];
 
             const fixos = new Set([
-                `${anoNum}-01-01`, // Confraternização Universal
-                `${anoNum}-04-21`, // Tiradentes
-                `${anoNum}-05-01`, // Dia do Trabalho
-                `${anoNum}-09-07`, // Independência do Brasil
-                `${anoNum}-10-12`, // Nossa Senhora Aparecida
-                `${anoNum}-11-02`, // Finados
-                `${anoNum}-11-15`, // Proclamação da República
-                `${anoNum}-11-20`, // Dia Nacional de Zumbi e da Consciência Negra
-                `${anoNum}-12-25`  // Natal
+                `${anoNum}-01-01`,
+                `${anoNum}-04-21`,
+                `${anoNum}-05-01`,
+                `${anoNum}-09-07`,
+                `${anoNum}-10-12`,
+                `${anoNum}-11-02`,
+                `${anoNum}-11-15`,
+                `${anoNum}-11-20`,
+                `${anoNum}-12-25`
             ]);
 
             try {
@@ -637,7 +674,7 @@
 
             for (let dia = 1; dia <= ultimoDia; dia++) {
                 const dt = new Date(ano, mesIdx, dia);
-                const dow = dt.getDay(); // 0 = dom, 6 = sab
+                const dow = dt.getDay();
                 const iso = `${ano}-${String(mesIdx + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
                 const ehDiaUtil = dow >= 1 && dow <= 5 && !feriados.has(iso);
 
@@ -1256,7 +1293,6 @@
                 realMap[chave] = (realMap[chave] || 0) + valReal;
             });
 
-            // Cartões estritamente baseados nos itens existentes no catálogo
             const cartoesItens = [];
             (classesCatalogo || []).forEach(cls => {
                 (cls.tv_catalogo_itens || []).forEach(item => {
@@ -1287,6 +1323,7 @@
 
                     const atingido = metaItem > 0 && realizadoTotalItem >= metaItem;
                     const noRunning = metaItem > 0 && pctItem >= ritmoInfo.pctIdeal;
+                    const farol = obterSinalizacaoFarol(pctItem, metaItem);
 
                     cartoesItens.push({
                         classe: cls.nome,
@@ -1297,12 +1334,12 @@
                         pct: pctItem,
                         atingido,
                         noRunning,
+                        farol,
                         subitens: subitensDetalhe
                     });
                 });
             });
 
-            // Cálculo dos cards superiores em relação à quantidade de itens existentes
             const totalItensExistentes = cartoesItens.length;
             const qtdAtingidos = cartoesItens.filter(c => c.atingido).length;
             const qtdRunning = cartoesItens.filter(c => c.noRunning).length;
@@ -1321,7 +1358,6 @@
             document.getElementById('kpi-ritmo-ideal').textContent = `${ritmoInfo.pctIdeal}%`;
             document.getElementById('kpi-detalhe-dias-uteis').textContent = `${ritmoInfo.diasUteisDecorridos} de ${ritmoInfo.diasUteisMes} dias úteis (feriados nacionais descontados)`;
 
-            // Resumo geral por classe
             if (!catalogoClassesCache || catalogoClassesCache.length === 0) {
                 gridClasses.innerHTML = '<div style="color:#888; font-size:0.85rem;">Nenhuma classe cadastrada no catálogo.</div>';
             } else {
@@ -1343,7 +1379,6 @@
                 });
             }
 
-            // Renderiza cartões por item
             if (cartoesItens.length === 0) {
                 gridCartoes.innerHTML = '<div style="color:#888; font-size:0.85rem;">Nenhum item cadastrado no catálogo ainda. Adicione itens em Catálogo para gerar os cartões.</div>';
             } else {
@@ -1384,9 +1419,12 @@
                     gridCartoes.innerHTML += `
                         <article class="item-card">
                             <div class="item-card-topo">
-                                <div>
-                                    <div class="item-card-titulo">${c.item}</div>
-                                    <div class="item-card-classe">${c.classe}</div>
+                                <div class="item-card-titulo-wrap">
+                                    <span class="farol-bola ${c.farol.bolaClass}" title="${c.farol.titulo}"></span>
+                                    <div>
+                                        <div class="item-card-titulo">${c.item}</div>
+                                        <div class="item-card-classe">${c.classe}</div>
+                                    </div>
                                 </div>
                                 <span class="item-card-tag ${tagClass}">${tagTexto}</span>
                             </div>
@@ -1405,7 +1443,7 @@
                                 </div>
                             </div>
                             <div class="progress-bg">
-                                <div class="progress-fill" style="width:${barraPct}%;"></div>
+                                <div class="progress-fill ${c.farol.barraClass}" style="width:${barraPct}%;"></div>
                             </div>
                             ${subitensHtml}
                         </article>
