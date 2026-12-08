@@ -18,6 +18,7 @@
             --muted: #888;
             --border: #333;
             --warn: #ffbb33;
+            --info: #60a5fa;
             --danger: #ff4444;
         }
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -27,12 +28,17 @@
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             margin: 0;
             display: none;
-            min-height: 100vh;
+            min-height: 100dvh;
             flex-direction: column;
+            -webkit-overflow-scrolling: touch;
+        }
+        body.is-ios * {
+            animation-duration: 0.001ms !important;
+            transition-duration: 0.12s !important;
         }
 
         .app-header {
-            padding: 18px 20px;
+            padding: 16px 20px;
             background: var(--panel-bg);
             border-bottom: 1px solid var(--border);
             display: flex;
@@ -42,14 +48,14 @@
             gap: 12px;
         }
         .user-info { display: flex; flex-direction: column; gap: 3px; }
-        .user-ola { font-size: 1.15rem; font-weight: 700; color: #fff; margin: 0; }
-        .user-cargo { font-size: 0.78rem; color: var(--neon-color); text-transform: uppercase; letter-spacing: 0.8px; }
+        .user-ola { font-size: 1.12rem; font-weight: 700; color: #fff; margin: 0; }
+        .user-cargo { font-size: 0.76rem; color: var(--neon-color); text-transform: uppercase; letter-spacing: 0.8px; }
 
         .header-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
         .btn-nav {
             background: #1d1d1d; color: #fff; border: 1px solid #333;
             padding: 8px 12px; border-radius: 8px; font-size: 0.8rem;
-            font-weight: 600; cursor: pointer; transition: all 0.2s;
+            font-weight: 600; cursor: pointer;
         }
         .btn-nav:hover { border-color: var(--neon-color); color: var(--neon-color); }
         .btn-nav-highlight {
@@ -62,7 +68,7 @@
         }
         .btn-sair:hover { background: #2a1111; }
 
-        .main-content { flex: 1; padding: 20px; max-width: 1150px; width: 100%; margin: 0 auto; }
+        .main-content { flex: 1; padding: 18px 20px 32px; max-width: 1180px; width: 100%; margin: 0 auto; }
 
         .banner-assinatura {
             background: rgba(255, 187, 51, 0.08);
@@ -70,7 +76,7 @@
             color: #ffe08a;
             border-radius: 10px;
             padding: 12px 16px;
-            margin-bottom: 18px;
+            margin-bottom: 16px;
             display: none;
             justify-content: space-between;
             align-items: center;
@@ -81,98 +87,204 @@
         .banner-assinatura strong { color: var(--warn); }
 
         .banner-onboarding {
-            background: linear-gradient(135deg, #131c17 0%, #161616 100%);
+            background: #141b17;
             border: 1px solid var(--neon-color);
             border-radius: 12px;
-            padding: 18px 20px;
-            margin-bottom: 22px;
+            padding: 16px 18px;
+            margin-bottom: 18px;
             display: none;
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            gap: 14px;
+            gap: 12px;
         }
         .banner-onboarding h3 { margin: 0 0 4px 0; color: #fff; font-size: 1rem; }
-        .banner-onboarding p { margin: 0; color: #bbb; font-size: 0.85rem; }
+        .banner-onboarding p { margin: 0; color: #bbb; font-size: 0.84rem; }
 
         .filter-bar {
             background: var(--card-bg);
             border: 1px solid var(--border);
             border-radius: 12px;
-            padding: 16px;
-            margin-bottom: 22px;
+            padding: 14px 16px;
+            margin-bottom: 18px;
             display: flex;
             flex-wrap: wrap;
             gap: 12px;
             align-items: flex-end;
         }
-        .filter-group { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 180px; }
+        .filter-group { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 170px; }
         .filter-group label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
         .filter-group select, .filter-group input {
             padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
             background: #0a0a0a; color: #fff; font-size: 0.9rem;
         }
 
+        /* Orelhas (Abas principais) */
+        .tabs-orelhas {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 10px;
+        }
+        .tab-orelha {
+            flex: 1;
+            max-width: 240px;
+            padding: 11px 16px;
+            background: #111;
+            color: var(--muted);
+            border: 1px solid #2a2a2a;
+            border-radius: 10px 10px 4px 4px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            cursor: pointer;
+            text-align: center;
+        }
+        .tab-orelha.ativa {
+            background: rgba(0, 255, 136, 0.12);
+            color: var(--neon-color);
+            border-color: var(--neon-color);
+        }
+
+        .painel-orelha { display: none; }
+        .painel-orelha.ativo { display: block; }
+
         .btn-primary {
             padding: 11px 18px; background: var(--neon-color); color: #000;
             border: none; border-radius: 8px; font-weight: bold; font-size: 0.85rem;
             cursor: pointer; text-transform: uppercase;
         }
-        .btn-primary:hover { opacity: 0.88; }
+        .btn-primary:hover { opacity: 0.9; }
         .btn-del-row {
             background: #2a1111; color: #ff6666; border: 1px solid #552222;
             padding: 5px 9px; border-radius: 6px; cursor: pointer; font-size: 0.78rem;
         }
-        .btn-del-row:hover { border-color: var(--danger); color: #fff; }
 
         .kpi-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 16px;
-            margin-bottom: 24px;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 14px;
+            margin-bottom: 20px;
         }
         .kpi-card {
             background: var(--card-bg);
             border: 1px solid var(--border);
             border-top: 3px solid var(--neon-color);
             border-radius: 12px;
-            padding: 18px;
+            padding: 16px;
         }
-        .kpi-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; }
-        .kpi-value { font-size: 1.55rem; font-weight: 800; color: #fff; margin-top: 8px; }
-        .kpi-sub { font-size: 0.78rem; color: var(--neon-color); margin-top: 6px; }
+        .kpi-card.realocacao { border-top-color: var(--info); }
+        .kpi-card.unidades { border-top-color: var(--warn); }
+        .kpi-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        .kpi-value { font-size: 1.45rem; font-weight: 800; color: #fff; margin-top: 6px; }
+        .kpi-sub { font-size: 0.76rem; color: #bbb; margin-top: 5px; }
 
         .section-box {
             background: var(--card-bg);
             border: 1px solid var(--border);
             border-radius: 12px;
-            padding: 20px;
-            margin-bottom: 24px;
+            padding: 18px;
+            margin-bottom: 20px;
         }
         .section-header {
             display: flex; justify-content: space-between; align-items: center;
             flex-wrap: wrap; gap: 10px;
-            border-bottom: 1px solid #333; padding-bottom: 12px; margin-bottom: 16px;
+            border-bottom: 1px solid #2d2d2d; padding-bottom: 10px; margin-bottom: 16px;
         }
-        .section-title { font-size: 1rem; color: var(--neon-color); margin: 0; text-transform: uppercase; letter-spacing: 1px; }
+        .section-title { font-size: 0.95rem; color: var(--neon-color); margin: 0; text-transform: uppercase; letter-spacing: 0.8px; }
 
-        .table-container { width: 100%; overflow-x: auto; border-radius: 8px; border: 1px solid #333; background: #0a0a0a; }
-        .data-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-        .data-table th, .data-table td { padding: 12px; border-bottom: 1px solid #222; text-align: left; }
-        .data-table th { background: #111; color: var(--muted); text-transform: uppercase; font-size: 0.72rem; }
+        /* Cartões limpos por item */
+        .itens-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+            gap: 14px;
+        }
+        .item-card {
+            background: #101010;
+            border: 1px solid #2b2b2b;
+            border-radius: 10px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .item-card-topo {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 8px;
+        }
+        .item-card-titulo {
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: #fff;
+            line-height: 1.25;
+        }
+        .item-card-tag {
+            font-size: 0.65rem;
+            padding: 2px 6px;
+            border-radius: 5px;
+            text-transform: uppercase;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        .tag-novo { background: rgba(0, 255, 136, 0.14); color: var(--neon-color); }
+        .tag-realoc { background: rgba(96, 165, 250, 0.15); color: var(--info); }
+        .tag-qtd { background: rgba(255, 187, 51, 0.15); color: var(--warn); }
+
+        .item-metricas {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            border-top: 1px solid #202020;
+            padding-top: 10px;
+        }
+        .metrica-box { display: flex; flex-direction: column; gap: 2px; }
+        .metrica-lbl { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; }
+        .metrica-val { font-size: 0.84rem; font-weight: 700; color: #fff; }
+        .metrica-val.meta { color: var(--warn); }
+        .metrica-val.real { color: var(--neon-color); }
+        .metrica-val.pct { color: #e5e7eb; }
+
+        .progress-bg { width: 100%; height: 6px; background: #222; border-radius: 99px; overflow: hidden; }
+        .progress-fill { height: 100%; background: var(--neon-color); border-radius: 99px; }
+
+        /* Filtros da orelha Lançamentos */
+        .lanc-filtros {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .lanc-filtros select {
+            padding: 9px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: #0a0a0a;
+            color: #fff;
+            font-size: 0.85rem;
+        }
+
+        .table-container { width: 100%; overflow-x: auto; border-radius: 8px; border: 1px solid #2b2b2b; background: #0a0a0a; }
+        .data-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+        .data-table th, .data-table td { padding: 11px 12px; border-bottom: 1px solid #1e1e1e; text-align: left; }
+        .data-table th { background: #111; color: var(--muted); text-transform: uppercase; font-size: 0.7rem; }
         .data-table tr:hover { background: #151515; }
 
-        .progress-bg { width: 100%; height: 8px; background: #222; border-radius: 99px; overflow: hidden; margin-top: 6px; }
-        .progress-fill { height: 100%; background: var(--neon-color); border-radius: 99px; transition: width 0.3s; }
+        body.is-mobile .main-content { padding: 12px 12px 28px; }
+        body.is-mobile .itens-grid { grid-template-columns: 1fr; gap: 10px; }
+        body.is-mobile .tab-orelha { max-width: none; padding: 10px 8px; font-size: 0.8rem; }
 
         #init-loader {
             position: fixed; inset: 0; background: var(--dark-bg);
             display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 9999;
         }
         .spinner {
-            width: 40px; height: 40px; border: 4px solid #333;
+            width: 38px; height: 38px; border: 4px solid #333;
             border-top: 4px solid var(--neon-color); border-radius: 50%;
-            animation: spin 1s linear infinite; margin-bottom: 12px;
+            animation: spin 0.9s linear infinite; margin-bottom: 12px;
         }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     </style>
@@ -181,7 +293,7 @@
 
     <div id="init-loader">
         <div class="spinner"></div>
-        <div style="color: #888; font-size: 0.85rem; letter-spacing: 1px;">CARREGANDO PAINEL...</div>
+        <div style="color: #888; font-size: 0.82rem; letter-spacing: 1px;">CARREGANDO PAINEL...</div>
     </div>
 
     <header class="app-header">
@@ -243,74 +355,92 @@
             </div>
         </div>
 
-        <div class="kpi-grid">
-            <div class="kpi-card">
-                <div class="kpi-label">Total Realizado (Financeiro)</div>
-                <div class="kpi-value" id="kpi-realizado-valor">R$ 0,00</div>
-                <div class="kpi-sub" id="kpi-meta-valor">Meta: R$ 0,00</div>
-            </div>
-            <div class="kpi-card">
-                <div class="kpi-label">Total Realizado (Unidades)</div>
-                <div class="kpi-value" id="kpi-realizado-qtd">0</div>
-                <div class="kpi-sub" id="kpi-meta-qtd">Meta: 0 un.</div>
-            </div>
-            <div class="kpi-card">
-                <div class="kpi-label">Atingimento Geral</div>
-                <div class="kpi-value" id="kpi-percentual">0%</div>
-                <div class="kpi-sub" id="kpi-escritorio-ativo">Escritório: Não vinculado</div>
-            </div>
+        <!-- ORELHAS DE NAVEGAÇÃO -->
+        <div class="tabs-orelhas">
+            <button class="tab-orelha ativa" id="tab-btn-dashboard" onclick="alternarOrelha('dashboard')">
+                Dashboard
+            </button>
+            <button class="tab-orelha" id="tab-btn-lancamentos" onclick="alternarOrelha('lancamentos')">
+                Lançamentos
+            </button>
         </div>
 
-        <div class="section-box">
-            <div class="section-header">
-                <h2 class="section-title">Acompanhamento de Performance</h2>
+        <!-- ORELHA 1: DASHBOARD -->
+        <section class="painel-orelha ativo" id="orelha-dashboard">
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-label">Recurso Novo (Captação)</div>
+                    <div class="kpi-value" id="kpi-recurso-novo">R$ 0,00</div>
+                    <div class="kpi-sub" id="kpi-meta-valor">Meta Financeira: R$ 0,00</div>
+                </div>
+                <div class="kpi-card realocacao">
+                    <div class="kpi-label">Realocação / Interno</div>
+                    <div class="kpi-value" id="kpi-realocacao">R$ 0,00</div>
+                    <div class="kpi-sub">Não entra como recurso novo</div>
+                </div>
+                <div class="kpi-card unidades">
+                    <div class="kpi-label">Total Realizado (Unidades)</div>
+                    <div class="kpi-value" id="kpi-realizado-qtd">0</div>
+                    <div class="kpi-sub" id="kpi-meta-qtd">Meta: 0 un.</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-label">Atingimento (Recurso Novo)</div>
+                    <div class="kpi-value" id="kpi-percentual">0%</div>
+                    <div class="kpi-sub" id="kpi-escritorio-ativo">Escritório: Não vinculado</div>
+                </div>
             </div>
 
-            <div class="table-container">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>Classe / Produto</th>
-                            <th>Medida</th>
-                            <th>Meta</th>
-                            <th>Realizado</th>
-                            <th style="width: 170px;">Progresso</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tabela-performance">
-                        <tr>
-                            <td colspan="5" style="text-align:center; color:#888; padding:24px;">Carregando indicadores...</td>
-                        </tr>
-                    </tbody>
-                </table>
+            <div class="section-box">
+                <div class="section-header">
+                    <h2 class="section-title">Cartões por Item</h2>
+                </div>
+                <div class="itens-grid" id="grid-cartoes-itens">
+                    <div style="color:#888; font-size:0.85rem;">Carregando itens...</div>
+                </div>
             </div>
-        </div>
+        </section>
 
-        <div class="section-box">
-            <div class="section-header">
-                <h2 class="section-title">Lançamentos do Período</h2>
-            </div>
+        <!-- ORELHA 2: LANÇAMENTOS -->
+        <section class="painel-orelha" id="orelha-lancamentos">
+            <div class="section-box">
+                <div class="section-header">
+                    <h2 class="section-title">Lançamentos do Período</h2>
+                </div>
 
-            <div class="table-container">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>Data</th>
-                            <th>Atribuído a</th>
-                            <th>Produto</th>
-                            <th>Status</th>
-                            <th>Valor / Qtd</th>
-                            <th style="width: 70px;">Ação</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tabela-lancamentos">
-                        <tr>
-                            <td colspan="6" style="text-align:center; color:#888; padding:20px;">Nenhum lançamento no período.</td>
-                        </tr>
-                    </tbody>
-                </table>
+                <div class="lanc-filtros">
+                    <select id="filtro-lanc-escritorio" onchange="renderizarTabelaLancamentos()">
+                        <option value="todos">Todos os Escritórios</option>
+                    </select>
+                    <select id="filtro-lanc-produto" onchange="renderizarTabelaLancamentos()">
+                        <option value="todos">Todos os Produtos</option>
+                    </select>
+                    <select id="filtro-lanc-gerente" onchange="renderizarTabelaLancamentos()">
+                        <option value="todos">Todos os Gerentes / Responsáveis</option>
+                    </select>
+                </div>
+
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Data</th>
+                                <th>Escritório</th>
+                                <th>Responsável</th>
+                                <th>Produto</th>
+                                <th>Natureza / Status</th>
+                                <th>Valor / Qtd</th>
+                                <th style="width: 65px;">Ação</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabela-lancamentos">
+                            <tr>
+                                <td colspan="7" style="text-align:center; color:#888; padding:20px;">Nenhum lançamento no período.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
-        </div>
+        </section>
 
     </main>
 
@@ -331,9 +461,27 @@
         let catalogoLancamentoCache = [];
         let membrosEquipeCache = [];
         let mapaUsuariosNomes = {};
+        let mapaEscritoriosNomes = {};
+        let lancamentosPeriodoCache = [];
 
         const formatadorBRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 });
         const formatadorQtd = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+
+        function aplicarAdaptacaoDispositivo() {
+            const ua = navigator.userAgent || '';
+            const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            const isMobile = window.innerWidth <= 768 || /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+            if (isIOS) document.body.classList.add('is-ios');
+            if (isMobile) document.body.classList.add('is-mobile');
+        }
+
+        function alternarOrelha(orelha) {
+            const isDash = orelha === 'dashboard';
+            document.getElementById('tab-btn-dashboard').classList.toggle('ativa', isDash);
+            document.getElementById('tab-btn-lancamentos').classList.toggle('ativa', !isDash);
+            document.getElementById('orelha-dashboard').classList.toggle('ativo', isDash);
+            document.getElementById('orelha-lancamentos').classList.toggle('ativo', !isDash);
+        }
 
         function formatarDataBr(isoDate) {
             if (!isoDate) return '-';
@@ -370,7 +518,9 @@
             document.body.style.display = 'flex';
         }
 
-        setTimeout(esconderLoader, 4000);
+        aplicarAdaptacaoDispositivo();
+        window.addEventListener('resize', aplicarAdaptacaoDispositivo, { passive: true });
+        setTimeout(esconderLoader, 3500);
 
         async function iniciar() {
             try {
@@ -497,9 +647,7 @@
                 mapaUsuariosNomes[m.usuario_id] = m.nome;
             });
 
-            if (sessaoAtual.nivel === 1 || sessaoAtual.nivel === 0) {
-                membrosEquipeCache = lista.filter(m => m.nivel_acesso === 2 || m.nivel_acesso === 3);
-            } else if (sessaoAtual.nivel === 2) {
+            if (sessaoAtual.nivel === 0 || sessaoAtual.nivel === 1 || sessaoAtual.nivel === 2) {
                 membrosEquipeCache = lista.filter(m => m.nivel_acesso === 2 || m.nivel_acesso === 3);
             } else {
                 membrosEquipeCache = [];
@@ -582,38 +730,45 @@
 
         async function carregarEscritoriosDoMaster() {
             const selectVisao = document.getElementById('filtro-hierarquia');
-            if (!selectVisao) return;
+            mapaEscritoriosNomes = {};
+
+            const ids = new Set();
+            if (sessaoAtual.escritorio_id) ids.add(sessaoAtual.escritorio_id);
 
             if (sessaoAtual.nivel === 0 || sessaoAtual.nivel === 1) {
                 const { data: vinculos } = await supabaseClient
                     .from('ES_master_escritorios')
                     .select('escritorio_id')
                     .eq('master_auth_id', sessaoAtual.usuario_id);
+                (vinculos || []).forEach(v => { if (v.escritorio_id) ids.add(v.escritorio_id); });
+            }
 
-                const ids = new Set((vinculos || []).map(v => v.escritorio_id).filter(Boolean));
-                if (sessaoAtual.escritorio_id) ids.add(sessaoAtual.escritorio_id);
+            if (ids.size > 0) {
+                const { data: escritorios } = await supabaseClient
+                    .from('ES_escritorios')
+                    .select('id, nome')
+                    .in('id', Array.from(ids))
+                    .order('nome', { ascending: true });
 
-                if (ids.size > 0) {
-                    const { data: escritorios } = await supabaseClient
-                        .from('ES_escritorios')
-                        .select('id, nome')
-                        .in('id', Array.from(ids))
-                        .order('nome', { ascending: true });
+                (escritorios || []).forEach(e => { mapaEscritoriosNomes[e.id] = e.nome; });
 
+                if (sessaoAtual.nivel === 0 || sessaoAtual.nivel === 1) {
                     sessaoAtual.escritorios_master = escritorios || [];
+                    if (selectVisao) {
+                        selectVisao.innerHTML = `
+                            <option value="todos_escritorios">Todos os Meus Escritórios (Consolidado)</option>
+                            <option value="minha">Minha Produção Individual</option>
+                        `;
+                        sessaoAtual.escritorios_master.forEach(esc => {
+                            selectVisao.innerHTML += `<option value="${esc.id}">Escritório: ${esc.nome}</option>`;
+                        });
+                    }
+                } else if (sessaoAtual.nivel === 2 && sessaoAtual.escritorio_id && selectVisao) {
                     selectVisao.innerHTML = `
-                        <option value="todos_escritorios">Todos os Meus Escritórios (Consolidado)</option>
+                        <option value="${sessaoAtual.escritorio_id}">Equipe do Meu Escritório</option>
                         <option value="minha">Minha Produção Individual</option>
                     `;
-                    sessaoAtual.escritorios_master.forEach(esc => {
-                        selectVisao.innerHTML += `<option value="${esc.id}">Escritório: ${esc.nome}</option>`;
-                    });
                 }
-            } else if (sessaoAtual.nivel === 2 && sessaoAtual.escritorio_id) {
-                selectVisao.innerHTML = `
-                    <option value="${sessaoAtual.escritorio_id}">Equipe do Meu Escritório</option>
-                    <option value="minha">Minha Produção Individual</option>
-                `;
             }
         }
 
@@ -656,12 +811,7 @@
                     }
                 }
             } else if (perfil && perfil.escritorio_id) {
-                const { data: escData } = await supabaseClient
-                    .from('ES_escritorios')
-                    .select('nome')
-                    .eq('id', perfil.escritorio_id)
-                    .limit(1);
-                const nomeEsc = (escData && escData[0]) ? escData[0].nome : 'Vinculado';
+                const nomeEsc = mapaEscritoriosNomes[perfil.escritorio_id] || 'Vinculado';
                 document.getElementById('kpi-escritorio-ativo').textContent = `Escritório: ${nomeEsc}`;
             }
         }
@@ -873,13 +1023,21 @@
             }
         }
 
+        function identificarNatureza(statusItem) {
+            const st = String(statusItem || '').toLowerCase();
+            if (st.includes('realoc') || st.includes('interno') || st.includes('moviment') || st.includes('transfer')) {
+                return 'realocacao';
+            }
+            return 'recurso_novo';
+        }
+
         async function carregarDadosDashboard() {
-            const tbody = document.getElementById('tabela-performance');
+            const gridCartoes = document.getElementById('grid-cartoes-itens');
             const tbodyLanc = document.getElementById('tabela-lancamentos');
 
             if (!sessaoAtual.escritorio_id && sessaoAtual.nivel !== 0) {
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#888; padding:24px;">Cadastre o seu escritório ou aceite um convite para visualizar os indicadores.</td></tr>';
-                tbodyLanc.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888; padding:20px;">Nenhum lançamento disponível.</td></tr>';
+                gridCartoes.innerHTML = '<div style="color:#888; font-size:0.85rem;">Cadastre o seu escritório ou aceite um convite para visualizar os indicadores.</div>';
+                tbodyLanc.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#888; padding:20px;">Nenhum lançamento disponível.</td></tr>';
                 return;
             }
 
@@ -912,11 +1070,13 @@
             const [{ data: metas }, { data: producao }] = await Promise.all([queryMetas, queryProd]);
             const listaMetas = metas || [];
             const listaProd = producao || [];
+            lancamentosPeriodoCache = listaProd;
 
             const agrupado = {};
             let totalMetaValor = 0;
             let totalMetaQtd = 0;
-            let totalRealValor = 0;
+            let totalRecursoNovo = 0;
+            let totalRealocacao = 0;
             let totalRealQtd = 0;
 
             listaMetas.forEach(m => {
@@ -928,7 +1088,9 @@
                         subitem: m.subitem_nome,
                         tipo: m.tipo_medida,
                         meta: 0,
-                        realizado: 0
+                        realizadoRecursoNovo: 0,
+                        realizadoRealocacao: 0,
+                        realizadoQtd: 0
                     };
                 }
                 const valMeta = m.tipo_medida === 'valor' ? Number(m.meta_valor || 0) : Number(m.meta_quantidade || 0);
@@ -938,10 +1100,6 @@
             });
 
             listaProd.forEach(p => {
-                const valReal = p.tipo_medida === 'quantidade' ? Number(p.quantidade || 0) : Number(p.valor || 0);
-                if (p.tipo_medida === 'quantidade') totalRealQtd += valReal;
-                else totalRealValor += valReal;
-
                 const chave = `${p.classe_nome}|${p.item_nome}|${p.subitem_nome || ''}|${p.tipo_medida}`;
                 if (!agrupado[chave]) {
                     agrupado[chave] = {
@@ -950,71 +1108,175 @@
                         subitem: p.subitem_nome,
                         tipo: p.tipo_medida,
                         meta: 0,
-                        realizado: 0
+                        realizadoRecursoNovo: 0,
+                        realizadoRealocacao: 0,
+                        realizadoQtd: 0
                     };
                 }
-                agrupado[chave].realizado += valReal;
+
+                if (p.tipo_medida === 'quantidade') {
+                    const qtd = Number(p.quantidade || 0);
+                    agrupado[chave].realizadoQtd += qtd;
+                    totalRealQtd += qtd;
+                } else {
+                    const val = Number(p.valor || 0);
+                    if (identNatureza(p.status_item) === 'realocacao') {
+                        agrupado[chave].realizadoRealocacao += val;
+                        totalRealocacao += val;
+                    } else {
+                        agrupado[chave].realizadoRecursoNovo += val;
+                        totalRecursoNovo += val;
+                    }
+                }
             });
 
             const atingimentoGeral = totalMetaValor > 0
-                ? Math.min(100, Math.round((totalRealValor / totalMetaValor) * 100))
+                ? Math.min(100, Math.round((totalRecursoNovo / totalMetaValor) * 100))
                 : (totalMetaQtd > 0 ? Math.min(100, Math.round((totalRealQtd / totalMetaQtd) * 100)) : 0);
 
-            document.getElementById('kpi-realizado-valor').textContent = formatadorBRL.format(totalRealValor);
-            document.getElementById('kpi-meta-valor').textContent = `Meta: ${formatadorBRL.format(totalMetaValor)}`;
+            document.getElementById('kpi-recurso-novo').textContent = formatadorBRL.format(totalRecursoNovo);
+            document.getElementById('kpi-realocacao').textContent = formatadorBRL.format(totalRealocacao);
+            document.getElementById('kpi-meta-valor').textContent = `Meta Financeira: ${formatadorBRL.format(totalMetaValor)}`;
             document.getElementById('kpi-realizado-qtd').textContent = formatadorQtd.format(totalRealQtd);
             document.getElementById('kpi-meta-qtd').textContent = `Meta: ${formatadorQtd.format(totalMetaQtd)} un.`;
             document.getElementById('kpi-percentual').textContent = `${atingimentoGeral}%`;
 
-            const linhasPerf = Object.values(agrupado);
-            if (linhasPerf.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#888; padding:24px;">Nenhuma meta ou lançamento encontrado para este período/visão.</td></tr>';
+            const cartoes = Object.values(agrupado);
+            if (cartoes.length === 0) {
+                gridCartoes.innerHTML = '<div style="color:#888; font-size:0.85rem;">Nenhuma meta ou lançamento para este período.</div>';
             } else {
-                tbody.innerHTML = '';
-                linhasPerf.forEach(row => {
-                    const pct = row.meta > 0 ? Math.min(100, Math.round((row.realizado / row.meta) * 100)) : (row.realizado > 0 ? 100 : 0);
-                    const metaFmt = row.tipo === 'valor' ? formatadorBRL.format(row.meta) : `${formatadorQtd.format(row.meta)} un.`;
-                    const realFmt = row.tipo === 'valor' ? formatadorBRL.format(row.realizado) : `${formatadorQtd.format(row.realizado)} un.`;
-                    const subLabel = row.subitem ? ` > ${row.subitem}` : '';
+                gridCartoes.innerHTML = '';
+                cartoes.forEach(c => {
+                    const isQtd = c.tipo === 'quantidade';
+                    const isRealocPredominante = !isQtd && c.realizadoRecursoNovo === 0 && c.realizadoRealocacao > 0;
+                    const realizadoBase = isQtd
+                        ? c.realizadoQtd
+                        : (isRealocPredominante ? c.realizadoRealocacao : c.realizadoRecursoNovo);
 
-                    tbody.innerHTML += `
-                        <tr>
-                            <td><strong>${row.classe}</strong> &gt; ${row.item}${subLabel}</td>
-                            <td style="text-transform:uppercase; font-size:0.72rem; color:#888;">${row.tipo}</td>
-                            <td style="color:#ffbb33; font-weight:bold;">${metaFmt}</td>
-                            <td style="color:#00ff88; font-weight:bold;">${realFmt}</td>
-                            <td>
-                                <div style="font-size:0.75rem; color:#aaa;">${pct}%</div>
-                                <div class="progress-bg"><div class="progress-fill" style="width:${pct}%;"></div></div>
-                            </td>
-                        </tr>
+                    const pct = c.meta > 0
+                        ? Math.min(100, Math.round((realizadoBase / c.meta) * 100))
+                        : (realizadoBase > 0 ? 100 : 0);
+
+                    const metaFmt = isQtd ? `${formatadorQtd.format(c.meta)} un.` : formatadorBRL.format(c.meta);
+                    const realFmt = isQtd ? `${formatadorQtd.format(realizadoBase)} un.` : formatadorBRL.format(realizadoBase);
+                    const tagClass = isQtd ? 'tag-qtd' : (isRealocPredominante ? 'tag-realoc' : 'tag-novo');
+                    const tagTexto = isQtd ? 'Qtd' : (isRealocPredominante ? 'Realocação' : 'Recurso Novo');
+                    const tituloItem = `${c.item}${c.subitem ? ` • ${c.subitem}` : ''}`;
+
+                    gridCartoes.innerHTML += `
+                        <article class="item-card">
+                            <div class="item-card-topo">
+                                <div class="item-card-titulo">${tituloItem}</div>
+                                <span class="item-card-tag ${tagClass}">${tagTexto}</span>
+                            </div>
+                            <div class="item-metricas">
+                                <div class="metrica-box">
+                                    <span class="metrica-lbl">Meta</span>
+                                    <span class="metrica-val meta">${metaFmt}</span>
+                                </div>
+                                <div class="metrica-box">
+                                    <span class="metrica-lbl">Realizado</span>
+                                    <span class="metrica-val real">${realFmt}</span>
+                                </div>
+                                <div class="metrica-box">
+                                    <span class="metrica-lbl">%</span>
+                                    <span class="metrica-val pct">${pct}%</span>
+                                </div>
+                            </div>
+                            <div class="progress-bg">
+                                <div class="progress-fill" style="width:${pct}%;"></div>
+                            </div>
+                        </article>
                     `;
                 });
             }
 
-            if (listaProd.length === 0) {
-                tbodyLanc.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888; padding:20px;">Nenhum lançamento registrado neste período.</td></tr>';
-            } else {
-                tbodyLanc.innerHTML = '';
-                listaProd.forEach(p => {
-                    const valFmt = p.tipo_medida === 'quantidade'
-                        ? `${formatadorQtd.format(p.quantidade || 0)} un.`
-                        : formatadorBRL.format(p.valor || 0);
-                    const prodFmt = `${p.classe_nome} &gt; ${p.item_nome}${p.subitem_nome ? ` &gt; ${p.subitem_nome}` : ''}`;
-                    const nomeAtribuido = mapaUsuariosNomes[p.usuario_id] || 'Equipe';
+            popularFiltrosLancamentos();
+            renderizarTabelaLancamentos();
+        }
 
-                    tbodyLanc.innerHTML += `
-                        <tr>
-                            <td>${formatarDataBr(p.data_referencia)}</td>
-                            <td style="color:#fff; font-weight:600;">${nomeAtribuido}</td>
-                            <td>${prodFmt}</td>
-                            <td>${p.status_item || 'Realizado'}</td>
-                            <td style="color:#00ff88; font-weight:bold;">${valFmt}</td>
-                            <td><button class="btn-del-row" onclick="excluirLancamento('${p.id}')" title="Excluir lançamento">✕</button></td>
-                        </tr>
-                    `;
-                });
+        function popularFiltrosLancamentos() {
+            const selEsc = document.getElementById('filtro-lanc-escritorio');
+            const selProd = document.getElementById('filtro-lanc-produto');
+            const selGer = document.getElementById('filtro-lanc-gerente');
+
+            const valEsc = selEsc.value;
+            const valProd = selProd.value;
+            const valGer = selGer.value;
+
+            const escritoriosSet = new Set();
+            const produtosSet = new Set();
+            const gerentesSet = new Set();
+
+            lancamentosPeriodoCache.forEach(p => {
+                if (p.escritorio_id) escritoriosSet.add(p.escritorio_id);
+                const prodNome = `${p.classe_nome} > ${p.item_nome}${p.subitem_nome ? ` > ${p.subitem_nome}` : ''}`;
+                produtosSet.add(prodNome);
+                if (p.usuario_id) gerentesSet.add(p.usuario_id);
+            });
+
+            selEsc.innerHTML = '<option value="todos">Todos os Escritórios</option>';
+            Array.from(escritoriosSet).forEach(id => {
+                selEsc.innerHTML += `<option value="${id}">${mapaEscritoriosNomes[id] || 'Escritório'}</option>`;
+            });
+            if (Array.from(selEsc.options).some(o => o.value === valEsc)) selEsc.value = valEsc;
+
+            selProd.innerHTML = '<option value="todos">Todos os Produtos</option>';
+            Array.from(produtosSet).sort((a, b) => a.localeCompare(b, 'pt-BR')).forEach(nome => {
+                selProd.innerHTML += `<option value="${nome}">${nome}</option>`;
+            });
+            if (Array.from(selProd.options).some(o => o.value === valProd)) selProd.value = valProd;
+
+            selGer.innerHTML = '<option value="todos">Todos os Gerentes / Responsáveis</option>';
+            Array.from(gerentesSet).forEach(uid => {
+                selGer.innerHTML += `<option value="${uid}">${mapaUsuariosNomes[uid] || 'Equipe'}</option>`;
+            });
+            if (Array.from(selGer.options).some(o => o.value === valGer)) selGer.value = valGer;
+        }
+
+        function renderizarTabelaLancamentos() {
+            const tbodyLanc = document.getElementById('tabela-lancamentos');
+            const fEsc = document.getElementById('filtro-lanc-escritorio').value;
+            const fProd = document.getElementById('filtro-lanc-produto').value;
+            const fGer = document.getElementById('filtro-lanc-gerente').value;
+
+            const filtrados = lancamentosPeriodoCache.filter(p => {
+                if (fEsc !== 'todos' && p.escritorio_id !== fEsc) return false;
+                const prodNome = `${p.classe_nome} > ${p.item_nome}${p.subitem_nome ? ` > ${p.subitem_nome}` : ''}`;
+                if (fProd !== 'todos' && prodNome !== fProd) return false;
+                if (fGer !== 'todos' && p.usuario_id !== fGer) return false;
+                return true;
+            });
+
+            if (filtrados.length === 0) {
+                tbodyLanc.innerHTML = '<tr><td colspan="7" style="text-align:center; color:#888; padding:20px;">Nenhum lançamento encontrado com os filtros selecionados.</td></tr>';
+                return;
             }
+
+            tbodyLanc.innerHTML = '';
+            filtrados.forEach(p => {
+                const valFmt = p.tipo_medida === 'quantidade'
+                    ? `${formatadorQtd.format(p.quantidade || 0)} un.`
+                    : formatadorBRL.format(p.valor || 0);
+                const prodFmt = `${p.classe_nome} &gt; ${p.item_nome}${p.subitem_nome ? ` &gt; ${p.subitem_nome}` : ''}`;
+                const nomeEsc = mapaEscritoriosNomes[p.escritorio_id] || 'Escritório';
+                const nomeResp = mapaUsuariosNomes[p.usuario_id] || 'Equipe';
+                const natLabel = p.tipo_medida === 'quantidade'
+                    ? (p.status_item || 'Realizado')
+                    : `${identNatureza(p.status_item) === 'realocacao' ? 'Realocação' : 'Recurso Novo'} • ${p.status_item || 'Realizado'}`;
+
+                tbodyLanc.innerHTML += `
+                    <tr>
+                        <td>${formatarDataBr(p.data_referencia)}</td>
+                        <td>${nomeEsc}</td>
+                        <td style="color:#fff; font-weight:600;">${nomeResp}</td>
+                        <td>${prodFmt}</td>
+                        <td>${natLabel}</td>
+                        <td style="color:#00ff88; font-weight:bold;">${valFmt}</td>
+                        <td><button class="btn-del-row" onclick="excluirLancamento('${p.id}')" title="Excluir lançamento">✕</button></td>
+                    </tr>
+                `;
+            });
         }
 
         async function abrirModalNovoLancamento() {
@@ -1114,6 +1376,13 @@
                         <select id="swal-lanc-prod" class="swal2-input" style="width:85%; font-size:0.85rem;">${htmlProd}</select>
                     </div>
                     <div style="text-align:left; margin-bottom:10px;">
+                        <label style="font-size:0.8rem; color:#aaa;">Natureza do Recurso</label>
+                        <select id="swal-lanc-natureza" class="swal2-input" style="width:85%;">
+                            <option value="recurso_novo" selected>Recurso Novo (Captação)</option>
+                            <option value="realocacao">Realocação / Interno</option>
+                        </select>
+                    </div>
+                    <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">Status</label>
                         <select id="swal-lanc-status" class="swal2-input" style="width:85%;">${htmlStatus}</select>
                     </div>
@@ -1126,7 +1395,8 @@
                 preConfirm: () => {
                     const idx = parseInt(document.getElementById('swal-lanc-prod').value, 10);
                     const dataRef = document.getElementById('swal-lanc-data').value;
-                    const statusItem = document.getElementById('swal-lanc-status').value;
+                    const natureza = document.getElementById('swal-lanc-natureza').value;
+                    const statusBase = document.getElementById('swal-lanc-status').value;
                     const quantia = parseNumeroBr(document.getElementById('swal-lanc-valor').value);
                     const respEl = document.getElementById('swal-lanc-responsavel');
                     const usuarioAtribuido = respEl ? respEl.value : sessaoAtual.usuario_id;
@@ -1138,6 +1408,9 @@
 
                     const escolhido = opcoesProduto[idx];
                     const mesRef = dataRef.slice(0, 7);
+                    const statusFinal = (escolhido.tipo_medida === 'valor' && natureza === 'realocacao' && !statusBase.toLowerCase().includes('realoc'))
+                        ? `Realocação (${statusBase})`
+                        : statusBase;
 
                     return {
                         escritorio_id: escAlvo,
@@ -1147,7 +1420,7 @@
                         classe_nome: escolhido.classe_nome,
                         item_nome: escolhido.item_nome,
                         subitem_nome: escolhido.subitem_nome || null,
-                        status_item: statusItem,
+                        status_item: statusFinal,
                         tipo_medida: escolhido.tipo_medida,
                         valor: escolhido.tipo_medida === 'valor' ? quantia : 0,
                         quantidade: escolhido.tipo_medida === 'quantidade' ? quantia : 0
