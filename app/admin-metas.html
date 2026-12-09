@@ -12,6 +12,8 @@
         :root { --neon-color: #00ff88; --dark-bg: #050505; --panel-bg: #111; --card-bg: #1a1a1a; --text-color: #e0e0e0; --muted: #888; --border: #333; --warn: #ffbb33; }
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         body { background-color: var(--dark-bg); color: var(--text-color); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; display: none; height: 100vh; flex-direction: column; }
+        .swal2-close { color: #aaa !important; font-size: 1.6rem !important; }
+        .swal2-close:hover { color: var(--neon-color) !important; }
         
         .app-header { padding: 20px; background: var(--panel-bg); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
         .header-title { margin: 0; font-size: 1.2rem; color: #fff; }
@@ -63,7 +65,6 @@
 
     <main class="main-content">
         
-        <!-- SESSÃO 1: METAS PADRÃO -->
         <div class="section-box" id="box-padrao" style="display: none;">
             <h2 class="section-title">1. Template Padrão do Escritório</h2>
             <p style="font-size: 0.8rem; color: var(--muted); margin-bottom: 15px;">Defina a régua de metas base que será distribuída exclusivamente aos assessores (Nível 3). O Gerente (Nível 2) totaliza a equipe.</p>
@@ -77,7 +78,6 @@
             </div>
         </div>
 
-        <!-- SESSÃO 2: METAS POR CONSULTOR / EQUIPE -->
         <div class="section-box" id="box-consultores">
             <h2 class="section-title">2. Metas Individuais (Assessores Nível 3)</h2>
             
@@ -100,7 +100,6 @@
                 </div>
             </div>
 
-            <!-- BOTÕES DE INJEÇÃO EM MASSA / INDIVIDUAL -->
             <div style="display: flex; gap: 10px; margin-top: 5px; flex-wrap: wrap;">
                 <button class="btn-primary" style="flex: 1; min-width: 220px;" onclick="injetarPadrao()">🎯 INJETAR METAS PADRÃO (ASSESSORES)</button>
                 <button class="btn-secondary" style="flex: 1; min-width: 220px; margin-top: 0; border-color: #555;" onclick="repetirMesAnterior()">🔄 REPETIR METAS DO MÊS ANTERIOR</button>
@@ -310,7 +309,6 @@
             carregarMetasConsultor();
         }
 
-        // --- GESTÃO: METAS PADRÃO ---
         async function carregarMetasPadrao() {
             const grupoId = sessaoAtual.escritorio_id || sessaoAtual.escritorios_ids[0];
             if (!grupoId) return;
@@ -333,6 +331,7 @@
             catalogoCache.forEach(cls => { if (cls.tv_catalogo_itens) { cls.tv_catalogo_itens.forEach(item => { const valItem = `${cls.nome}|${item.nome}||${item.tipo_medida}`; optionsHTML += `<option value="${valItem}">${cls.nome} > ${item.nome}</option>`; if (item.tv_catalogo_subitens) { item.tv_catalogo_subitens.forEach(sub => { const valSub = `${cls.nome}|${item.nome}|${sub.nome}|${item.tipo_medida}`; optionsHTML += `<option value="${valSub}">${cls.nome} > ${item.nome} > [Subitem: ${sub.nome}]</option>`; }); } }); } });
             const { value: formValues } = await Swal.fire({
                 title: 'Nova Meta Padrão',
+                showCloseButton: true,
                 html: `<div style="text-align:left; margin-bottom:15px;"><label style="font-size:0.8rem; color:#aaa;">Produto do Catálogo</label><select id="swal-produto" class="swal2-input" style="width: 85%; font-size:0.85rem;">${optionsHTML}</select></div><div style="text-align:left;"><label style="font-size:0.8rem; color:#aaa;">Valor Numérico da Meta</label><input type="text" id="swal-meta-val" class="swal2-input" placeholder="Ex: 300.000,00 ou 50" style="width: 85%;"></div>`,
                 focusConfirm: false, background: '#111', color: '#fff', confirmButtonColor: '#00ff88',
                 preConfirm: () => { const prod = document.getElementById('swal-produto').value; const val = parseNumeroBr(document.getElementById('swal-meta-val').value); if (!prod || isNaN(val)) { Swal.showValidationMessage('Preencha os dois campos corretamente.'); return null; } return { prod, val }; }
@@ -348,7 +347,7 @@
         }
 
         async function excluirMetaPadrao(id) {
-            const res = await Swal.fire({ title: 'Excluir Meta Padrão?', text: "As metas dos assessores que já foram carregadas não serão apagadas, apenas o template.", icon: 'warning', showCancelButton: true, confirmButtonColor: '#ff3333', background: '#111', color: '#fff' });
+            const res = await Swal.fire({ title: 'Excluir Meta Padrão?', text: "As metas dos assessores que já foram carregadas não serão apagadas, apenas o template.", icon: 'warning', showCloseButton: true, showCancelButton: true, confirmButtonColor: '#ff3333', background: '#111', color: '#fff' });
             if (res.isConfirmed) { document.getElementById('init-loader').style.display = 'flex'; await supabaseClient.from('tv_metas_padrao').delete().eq('id', id); document.getElementById('init-loader').style.display = 'none'; carregarMetasPadrao(); }
         }
 
@@ -356,7 +355,7 @@
             const meta = metasPadraoCache.find(m => m.id === id);
             if (!meta) return;
             const valorAtual = meta.tipo_medida === 'valor' ? meta.meta_valor : meta.meta_quantidade;
-            const { value: novoValor } = await Swal.fire({ title: 'Editar Meta Padrão', text: `${meta.classe_nome} > ${meta.item_nome} ${meta.subitem_nome ? `(${meta.subitem_nome})` : ''}`, input: 'text', inputValue: String(valorAtual ?? ''), background: '#111', color: '#fff', confirmButtonColor: '#00ff88' });
+            const { value: novoValor } = await Swal.fire({ title: 'Editar Meta Padrão', showCloseButton: true, text: `${meta.classe_nome} > ${meta.item_nome} ${meta.subitem_nome ? `(${meta.subitem_nome})` : ''}`, input: 'text', inputValue: String(valorAtual ?? ''), background: '#111', color: '#fff', confirmButtonColor: '#00ff88' });
             if (novoValor !== undefined && novoValor !== '') {
                 const parsed = parseNumeroBr(novoValor);
                 if (isNaN(parsed)) { Swal.fire('Atenção', 'Informe um número válido.', 'warning'); return; }
@@ -368,7 +367,6 @@
             }
         }
 
-        // --- GESTÃO: METAS DOS ASSESSORES + TOTALIZADOR DO GERENTE ---
         async function carregarMetasConsultor() {
             const mesAno = document.getElementById('filtro-mes').value;
             const usrId = document.getElementById('filtro-consultor').value;
@@ -503,7 +501,6 @@
             });
         }
 
-        // --- SISTEMA DE INJEÇÃO APENAS PARA ASSESSORES (NÍVEL 3) ---
         async function injetarPadrao() {
             const mesAno = document.getElementById('filtro-mes').value;
             const usrId = document.getElementById('filtro-consultor').value;
@@ -584,7 +581,7 @@
         }
 
         async function editarMetaConsultor(id, valorAtual) {
-            const { value: novoValor } = await Swal.fire({ title: 'Personalizar Meta do Assessor', text: 'Substitui o Padrão apenas para este assessor.', input: 'text', inputValue: String(valorAtual ?? ''), background: '#111', color: '#fff', confirmButtonColor: '#00ff88' });
+            const { value: novoValor } = await Swal.fire({ title: 'Personalizar Meta do Assessor', showCloseButton: true, text: 'Substitui o Padrão apenas para este assessor.', input: 'text', inputValue: String(valorAtual ?? ''), background: '#111', color: '#fff', confirmButtonColor: '#00ff88' });
             if (novoValor !== undefined && novoValor !== '') {
                 const parsed = parseNumeroBr(novoValor);
                 if (isNaN(parsed)) { Swal.fire('Atenção', 'Informe um número válido.', 'warning'); return; }
@@ -598,7 +595,7 @@
         }
 
         async function excluirMetaConsultor(id) {
-            const res = await Swal.fire({ title: 'Excluir Meta do Assessor?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#ff3333', background: '#111', color: '#fff' });
+            const res = await Swal.fire({ title: 'Excluir Meta Individual?', icon: 'warning', showCloseButton: true, showCancelButton: true, confirmButtonColor: '#ff3333', background: '#111', color: '#fff' });
             if (res.isConfirmed) { document.getElementById('init-loader').style.display = 'flex'; await supabaseClient.from('tv_metas_consultor').delete().eq('id', id); document.getElementById('init-loader').style.display = 'none'; carregarMetasConsultor(); }
         }
 
