@@ -37,6 +37,13 @@
             animation-duration: 0.001ms !important;
             transition-duration: 0.12s !important;
         }
+        .swal2-close {
+            color: #aaa !important;
+            font-size: 1.6rem !important;
+        }
+        .swal2-close:hover {
+            color: var(--neon-color) !important;
+        }
 
         .app-header {
             padding: 16px 20px;
@@ -120,7 +127,6 @@
             background: #0a0a0a; color: #fff; font-size: 0.9rem;
         }
 
-        /* Orelhas (Abas principais) */
         .tabs-orelhas {
             display: flex;
             gap: 8px;
@@ -199,7 +205,6 @@
         }
         .section-title { font-size: 0.95rem; color: var(--neon-color); margin: 0; text-transform: uppercase; letter-spacing: 0.8px; }
 
-        /* Resumo geral por classe (compacto) */
         .classes-resumo-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -223,7 +228,6 @@
         }
         .classe-resumo-linha strong { color: var(--neon-color); }
 
-        /* Cartões limpos por item */
         .itens-grid {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
@@ -305,7 +309,6 @@
         .barra-laranja { background: #fb923c; }
         .barra-vermelho { background: #ff4444; }
 
-        /* Destaque de subitens dentro do cartão */
         .subitens-bloco {
             background: #161a18;
             border: 1px solid #26352d;
@@ -337,7 +340,6 @@
         .subitem-real { color: var(--neon-color); font-weight: 700; }
         .subitem-meta { color: var(--warn); font-size: 0.7rem; }
 
-        /* Filtros da orelha Lançamentos */
         .lanc-filtros {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -441,7 +443,6 @@
             </div>
         </div>
 
-        <!-- ORELHAS DE NAVEGAÇÃO -->
         <div class="tabs-orelhas">
             <button class="tab-orelha ativa" id="tab-btn-dashboard" onclick="alternarOrelha('dashboard')">
                 Dashboard
@@ -451,7 +452,6 @@
             </button>
         </div>
 
-        <!-- ORELHA 1: DASHBOARD -->
         <section class="painel-orelha ativo" id="orelha-dashboard">
             <div class="kpi-grid">
                 <div class="kpi-card">
@@ -490,7 +490,6 @@
             </div>
         </section>
 
-        <!-- ORELHA 2: LANÇAMENTOS -->
         <section class="painel-orelha" id="orelha-lancamentos">
             <div class="section-box">
                 <div class="section-header">
@@ -981,6 +980,7 @@
                         title: 'Deseja cadastrar seu escritório agora?',
                         text: 'Você pode cadastrar seu escritório agora ou pular e explorar o painel.',
                         icon: 'info',
+                        showCloseButton: true,
                         showCancelButton: true,
                         confirmButtonText: 'Sim, cadastrar escritório',
                         cancelButtonText: 'Pular por enquanto',
@@ -1038,6 +1038,7 @@
                 title: 'Acesso pendente',
                 text: 'Cadastre o seu escritório ou veja se você possui algum convite.',
                 icon: 'warning',
+                showCloseButton: true,
                 showCancelButton: true,
                 showDenyButton: true,
                 confirmButtonText: 'Cadastrar Escritório',
@@ -1067,6 +1068,7 @@
         async function abrirModalCadastrarEscritorio(session, perfil) {
             const { value: formValues } = await Swal.fire({
                 title: 'Cadastrar Meu Escritório',
+                showCloseButton: true,
                 html: `
                     <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">Nome do Escritório</label>
@@ -1148,6 +1150,7 @@
                     icon: 'info',
                     title: 'Sem convites pendentes',
                     text: 'Não há convites pendentes para o seu e-mail no momento. Você pode cadastrar o seu próprio escritório.',
+                    showCloseButton: true,
                     background: '#111', color: '#fff', confirmButtonColor: '#00ff88'
                 });
                 return;
@@ -1159,6 +1162,7 @@
 
             const res = await Swal.fire({
                 title: 'Convite de Escritório',
+                showCloseButton: true,
                 html: `
                     <p style="margin:8px 0;"><strong>Escritório:</strong> ${nomeEsc}</p>
                     <p style="margin:8px 0;"><strong>Cargo:</strong> ${convite.cargo || 'Assessor'}</p>
@@ -1557,6 +1561,7 @@
                     icon: 'info',
                     title: 'Catálogo vazio',
                     text: 'Cadastre classes e itens no menu Catálogo antes de lançar produção.',
+                    showCloseButton: true,
                     background: '#111', color: '#fff', confirmButtonColor: '#00ff88'
                 });
                 return;
@@ -1627,6 +1632,7 @@
 
             const { value: formValues } = await Swal.fire({
                 title: 'Novo Lançamento de Produção',
+                showCloseButton: true,
                 html: `
                     <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">Data do Lançamento</label>
@@ -1705,6 +1711,7 @@
             const res = await Swal.fire({
                 title: 'Excluir lançamento?',
                 icon: 'warning',
+                showCloseButton: true,
                 showCancelButton: true,
                 confirmButtonColor: '#ff4444',
                 confirmButtonText: 'Sim, excluir',
