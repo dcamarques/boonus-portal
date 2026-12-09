@@ -30,6 +30,13 @@
             min-height: 100vh;
             flex-direction: column;
         }
+        .swal2-close {
+            color: #aaa !important;
+            font-size: 1.6rem !important;
+        }
+        .swal2-close:hover {
+            color: var(--neon-color) !important;
+        }
         .app-header {
             padding: 18px 20px;
             background: var(--panel-bg);
@@ -99,9 +106,9 @@
         .badge-n1 { background: rgba(0, 255, 136, 0.15); color: var(--neon-color); border: 1px solid var(--neon-color); }
         .badge-n2 { background: rgba(255, 187, 51, 0.15); color: var(--warn); border: 1px solid var(--warn); }
         .badge-n3 { background: rgba(120, 180, 255, 0.15); color: #8ab8ff; border: 1px solid #5588dd; }
-        .badge-ativo { background: rgba(0, 255, 136, 0.12); color: var(--neon-color); }
-        .badge-inativo { background: rgba(255, 68, 68, 0.15); color: var(--danger); }
-        .badge-pendente { background: rgba(255, 187, 51, 0.15); color: var(--warn); }
+        .badge-ativo { background: rgba(0, 255, 136, 0.12); color: var(--neon-color); border: 1px solid rgba(0, 255, 136, 0.35); }
+        .badge-inativo { background: rgba(255, 68, 68, 0.15); color: var(--danger); border: 1px solid rgba(255, 68, 68, 0.35); }
+        .badge-pendente { background: rgba(255, 187, 51, 0.15); color: var(--warn); border: 1px solid rgba(255, 187, 51, 0.35); }
 
         .btn-edit {
             background: #222; color: #fff; border: 1px solid #444;
@@ -250,8 +257,16 @@
 
         <div class="section-box">
             <div class="toolbar">
-                <h2 class="section-title" style="margin: 0; border: none; padding: 0;">4. Convites Enviados (Aguardando Aceite)</h2>
-                <button class="btn-secondary" onclick="abrirModalEnviarConvite()">+ Novo Convite</button>
+                <h2 class="section-title" style="margin: 0; border: none; padding: 0;">4. Convites Enviados</h2>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                    <select id="filtro-convite-status" onchange="renderizarConvites()" style="padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border); background: #0a0a0a; color: #fff; font-size: 0.85rem;">
+                        <option value="todos">Todos os Status</option>
+                        <option value="pendente">Aguardando Aceite (Pendente)</option>
+                        <option value="aceito">Aceitos</option>
+                        <option value="encerrado">Recusados / Cancelados</option>
+                    </select>
+                    <button class="btn-secondary" onclick="abrirModalEnviarConvite()">+ Novo Convite</button>
+                </div>
             </div>
 
             <div class="table-container">
@@ -634,6 +649,7 @@
 
             const { value: formValues } = await Swal.fire({
                 title: 'Editar Escritório',
+                showCloseButton: true,
                 html: `
                     <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">Nome do Escritório</label>
@@ -805,24 +821,28 @@
 
         function renderizarConvites() {
             const escFiltro = document.getElementById('filtro-escritorio').value;
+            const statusFiltro = document.getElementById('filtro-convite-status').value;
             const tbody = document.getElementById('tabela-convites');
 
             const filtrados = convitesCache.filter(c => {
                 if (escFiltro !== 'todos' && c.escritorio_id !== escFiltro) return false;
+                if (statusFiltro === 'pendente' && c.status !== 'pendente') return false;
+                if (statusFiltro === 'aceito' && c.status !== 'aceito') return false;
+                if (statusFiltro === 'encerrado' && c.status !== 'recusado' && c.status !== 'cancelado') return false;
                 return true;
             });
 
             tbody.innerHTML = '';
             if (filtrados.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888; padding:20px;">Nenhum convite enviado para este filtro.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#888; padding:20px;">Nenhum convite encontrado para este filtro.</td></tr>';
                 return;
             }
 
             filtrados.forEach(c => {
-                let statusBadge = '<span class="badge badge-pendente">Pendente</span>';
-                if (c.status === 'aceito') statusBadge = '<span class="badge badge-ativo">Aceito</span>';
+                let statusBadge = '<span class="badge badge-pendente">⏳ Aguardando Aceite</span>';
+                if (c.status === 'aceito') statusBadge = '<span class="badge badge-ativo">✔ Aceito (Ativo na Equipe)</span>';
                 else if (c.status === 'recusado' || c.status === 'cancelado') {
-                    statusBadge = `<span class="badge badge-inativo">${c.status === 'recusado' ? 'Recusado' : 'Cancelado'}</span>`;
+                    statusBadge = `<span class="badge badge-inativo">${c.status === 'recusado' ? '✖ Recusado' : '✖ Cancelado'}</span>`;
                 }
 
                 const podeCancelar = c.status === 'pendente' && (ehMasterOuExecutivo() || (ehResponsavelNivel2() && Number(c.nivel_acesso) === 3));
@@ -848,6 +868,7 @@
                 title: 'Cancelar convite?',
                 text: 'O convidado não poderá mais aceitar este convite.',
                 icon: 'warning',
+                showCloseButton: true,
                 showCancelButton: true,
                 confirmButtonColor: '#ff4444',
                 confirmButtonText: 'Sim, cancelar',
@@ -900,6 +921,7 @@
 
             const { value: formValues } = await Swal.fire({
                 title: 'Enviar Convite de Escritório',
+                showCloseButton: true,
                 html: `
                     <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">E-mail do Convidado</label>
@@ -981,6 +1003,7 @@
 
             const { value: formValues } = await Swal.fire({
                 title: 'Cadastrar Membro na Equipe',
+                showCloseButton: true,
                 html: `
                     <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">Nome Completo</label>
@@ -1059,6 +1082,7 @@
 
             const { value: formValues } = await Swal.fire({
                 title: 'Editar Membro',
+                showCloseButton: true,
                 html: `
                     <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">Nome Completo</label>
