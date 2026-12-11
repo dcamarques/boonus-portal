@@ -108,19 +108,19 @@
             flex-direction: column;
             justify-content: center;
             align-items: center;
-            padding: 18px 24px;
+            padding: 18px 24px 24px 24px;
             text-align: center;
             overflow: hidden;
         }
 
-        /* BARRA DE PROGRESSO SUTIL DO CICLO */
+        /* LINHA CRESCENTE DO TEMPORIZADOR NA PARTE DE BAIXO */
         .scene-progress-track {
             position: absolute;
-            top: 0;
+            bottom: 0;
             left: 0;
             width: 100%;
             height: 3px;
-            background: rgba(255,255,255,0.04);
+            background: rgba(255,255,255,0.05);
             z-index: 30;
             pointer-events: none;
         }
@@ -128,13 +128,13 @@
             height: 100%;
             width: 0%;
             background: var(--neon-color);
-            opacity: 0.7;
+            opacity: 0.8;
             transition: width 0.25s linear;
         }
 
         .block-heading {
             color: #ffffff;
-            margin: 0 0 20px 0;
+            margin: 0 0 22px 0;
             font-weight: 800;
             display: inline-flex;
             align-items: center;
@@ -176,11 +176,11 @@
         }
         #fullscreen-toggle-btn .material-symbols-outlined { font-size: 16px; color: inherit; }
 
-        /* CENA PULSO DO DIA (SÍNTESE EXECUTIVA DE 10 SEGUNDOS) */
+        /* CENA PULSO DO DIA (SÍNTESE EXECUTIVA ESPAÇADA E LEGÍVEL) */
         .pulse-grid {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
-            gap: 18px;
+            gap: 20px;
             width: 94%;
             max-width: 1450px;
             align-items: stretch;
@@ -190,13 +190,14 @@
             border: 1px solid var(--border-subtle);
             border-top: 3px solid var(--neon-color);
             border-radius: 14px;
-            padding: 22px 20px;
+            padding: 24px 22px;
             box-shadow: var(--shadow-soft);
             display: flex;
             flex-direction: column;
             justify-content: space-between;
             text-align: left;
-            min-height: 210px;
+            min-height: 240px;
+            gap: 14px;
         }
         .pulse-tag {
             font-size: 0.74rem;
@@ -204,28 +205,56 @@
             letter-spacing: 1px;
             text-transform: uppercase;
             color: var(--neon-color);
-            margin-bottom: 10px;
+            margin-bottom: 12px;
             display: inline-flex;
             align-items: center;
             gap: 6px;
         }
-        .pulse-main-val {
-            font-size: clamp(1.55rem, 2.5vw, 2.3rem);
+        .pulse-primary-metric {
+            font-size: clamp(1.45rem, 2.2vw, 2.05rem);
             font-weight: 900;
             color: #ffffff;
             line-height: 1.15;
-            margin-bottom: 8px;
+            font-variant-numeric: tabular-nums;
+        }
+        .pulse-secondary-metric {
+            margin-top: 8px;
+            font-size: clamp(1.05rem, 1.45vw, 1.35rem);
+            font-weight: 800;
+            color: var(--neon-color);
+            line-height: 1.2;
+            font-variant-numeric: tabular-nums;
+        }
+        .pulse-metrics-list {
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            margin-top: 6px;
+        }
+        .pulse-metric-line {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.92rem;
+            color: #cbd2de;
+            padding: 5px 10px;
+            background: rgba(255,255,255,0.03);
+            border-radius: 7px;
+        }
+        .pulse-metric-line strong {
+            color: #ffffff;
+            font-variant-numeric: tabular-nums;
         }
         .pulse-detail {
-            font-size: 0.96rem;
-            color: #b4bcc8;
-            line-height: 1.4;
+            font-size: 0.94rem;
+            color: #a9b2c2;
+            line-height: 1.42;
+            margin-top: 6px;
         }
         .pulse-footer-pill {
-            margin-top: 14px;
             padding-top: 10px;
             border-top: 1px solid rgba(255,255,255,0.06);
-            font-size: 0.84rem;
+            font-size: 0.82rem;
             color: #8f98a8;
             font-weight: 600;
         }
@@ -375,11 +404,14 @@
 
             .main-container { flex-direction: column; overflow: hidden; }
             .content-area { flex: 1; width: 100%; overflow: hidden; }
-            .display-block { justify-content: center; padding: 10px 14px; overflow: hidden; }
+            .display-block { justify-content: center; padding: 10px 14px 16px 14px; overflow: hidden; }
             .block-heading { margin-bottom: 10px; font-size: 1.25rem; }
 
             .pulse-grid { grid-template-columns: repeat(3, 1fr); width: 96%; gap: 10px; }
-            .pulse-card { min-height: 150px; padding: 14px; }
+            .pulse-card { min-height: 160px; padding: 14px; gap: 8px; }
+            .pulse-primary-metric { font-size: 1.25rem; }
+            .pulse-secondary-metric { font-size: 0.95rem; margin-top: 4px; }
+            .pulse-metric-line { font-size: 0.8rem; padding: 4px 8px; }
 
             .coins-grid { grid-template-columns: repeat(3, 1fr); width: 96%; gap: 10px; }
             .macro-grid, .agenda-grid, .opportunities-grid { width: 96%; gap: 10px; }
@@ -493,11 +525,10 @@
     </div>
 
     <div class="main-container">
-        <div class="content-area" id="interactive-area" title="Toque para pausar a rotação">
-            <div class="scene-progress-track"><div id="scene-progress-bar"></div></div>
+        <div class="content-area" id="interactive-area">
             <div id="pause-indicator">⏸️ PAUSADO</div>
 
-            <!-- CENA 1: PULSO DO DIA (SÍNTESE EXECUTIVA DE 10 SEGUNDOS) -->
+            <!-- CENA 1: PULSO DO DIA -->
             <div id="block-pulse" class="display-block" style="display: flex; opacity: 1;">
                 <h2 class="block-heading">
                     <span class="material-symbols-outlined accent">bolt</span> PULSO DO MERCADO <span class="accent">• AGORA</span>
@@ -506,23 +537,32 @@
                     <div class="pulse-card">
                         <div>
                             <div class="pulse-tag"><span class="material-symbols-outlined" style="font-size:18px; color:var(--neon-color);">candlestick_chart</span> TERMÔMETRO DE MERCADO</div>
-                            <div class="pulse-main-val" id="pulse-market-title">Sincronizando...</div>
-                            <div class="pulse-detail" id="pulse-market-desc">Acompanhando Ibovespa, S&amp;P 500 e Dólar comercial em tempo real.</div>
+                            <div class="pulse-primary-metric" id="pulse-ibov-line">IBOV ---</div>
+                            <div class="pulse-secondary-metric" id="pulse-usd-line">DÓLAR ---</div>
+                            <div class="pulse-metrics-list">
+                                <div class="pulse-metric-line"><span>Bolsa local</span><strong id="pulse-ibov-var">---</strong></div>
+                                <div class="pulse-metric-line"><span>S&amp;P 500</span><strong id="pulse-sp500-var">---</strong></div>
+                                <div class="pulse-metric-line"><span>Variação USD</span><strong id="pulse-usd-var">---</strong></div>
+                            </div>
                         </div>
-                        <div class="pulse-footer-pill" id="pulse-market-foot">Referência intradiária</div>
+                        <div class="pulse-footer-pill">Renda variável e câmbio</div>
                     </div>
                     <div class="pulse-card">
                         <div>
                             <div class="pulse-tag"><span class="material-symbols-outlined" style="font-size:18px; color:var(--neon-color);">account_balance</span> JUROS &amp; INFLAÇÃO</div>
-                            <div class="pulse-main-val" id="pulse-macro-title">SELIC • CDI • IPCA</div>
-                            <div class="pulse-detail" id="pulse-macro-desc">Carregando taxas de referência da economia brasileira.</div>
+                            <div class="pulse-primary-metric" id="pulse-selic-line">SELIC ---</div>
+                            <div class="pulse-metrics-list">
+                                <div class="pulse-metric-line"><span>Meta Selic</span><strong id="pulse-macro-selic">---</strong></div>
+                                <div class="pulse-metric-line"><span>CDI Acumulado</span><strong id="pulse-macro-cdi">---</strong></div>
+                                <div class="pulse-metric-line"><span>IPCA (12M)</span><strong id="pulse-macro-ipca">---</strong></div>
+                            </div>
                         </div>
-                        <div class="pulse-footer-pill" id="pulse-macro-foot">Base para alocação e liquidez</div>
+                        <div class="pulse-footer-pill">Base para alocação e liquidez</div>
                     </div>
                     <div class="pulse-card">
                         <div>
                             <div class="pulse-tag"><span class="material-symbols-outlined" style="font-size:18px; color:var(--neon-color);">event_upcoming</span> PRÓXIMO RADAR</div>
-                            <div class="pulse-main-val" id="pulse-radar-title">Agenda Econômica</div>
+                            <div class="pulse-primary-metric" id="pulse-radar-title" style="font-size:clamp(1.2rem, 1.75vw, 1.55rem);">Agenda Econômica</div>
                             <div class="pulse-detail" id="pulse-radar-desc">Monitorando indicadores e decisões relevantes do dia.</div>
                         </div>
                         <div class="pulse-footer-pill" id="pulse-radar-foot">Atualização automática</div>
@@ -670,17 +710,19 @@
                     </div>
                 </div>
             </div>
+
+            <div class="scene-progress-track"><div id="scene-progress-bar"></div></div>
         </div>
 
         <div class="sidebar-qr" onclick="handleSidebarAction()">
             <div class="qr-section">
-                <div class="qr-context-kicker" id="qr-context-kicker">Atendimento Direto</div>
+                <div class="qr-context-kicker" id="qr-context-kicker">Visão Geral</div>
                 <div class="qr-box">
                     <img id="qr-sidebar-img" src="" alt="QR Code" style="display:none;">
                 </div>
-                <div class="qr-text" id="qr-sidebar-text">DÚVIDAS? ESCANEIE<br>FALE COM O ASSESSOR</div>
+                <div class="qr-text" id="qr-sidebar-text">QUER ANALISAR SUA<br>CARTEIRA HOJE?</div>
             </div>
-            <div class="version-tag">v: 4.0 (Pulse + Contextual UX)</div>
+            <div class="version-tag">v: 4.1 (Pulse Layout + Bottom Timer)</div>
         </div>
     </div>
 
@@ -753,6 +795,12 @@
                 <path d="${areaPath}" fill="url(#${fillId})" />
                 <path d="${linePath}" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>`;
+        }
+
+        function formatVarBadge(val) {
+            if (val === null || val === undefined || isNaN(val)) return '---';
+            const sign = val >= 0 ? '▲' : '▼';
+            return `${sign} ${Math.abs(val).toFixed(2)}%`;
         }
 
         function updateClocks() {
@@ -860,51 +908,38 @@
         }
 
         function updatePulseCard() {
-            const mTitle = document.getElementById('pulse-market-title');
-            const mDesc = document.getElementById('pulse-market-desc');
-            const mFoot = document.getElementById('pulse-market-foot');
+            const ibovLine = document.getElementById('pulse-ibov-line');
+            const usdLine = document.getElementById('pulse-usd-line');
+            const ibovVarEl = document.getElementById('pulse-ibov-var');
+            const sp500VarEl = document.getElementById('pulse-sp500-var');
+            const usdVarEl = document.getElementById('pulse-usd-var');
 
-            if (marketSnapshot.ibov || marketSnapshot.usd) {
-                const partsTitle = [];
-                if (marketSnapshot.ibov) partsTitle.push(`IBOV ${marketSnapshot.ibov}`);
-                if (marketSnapshot.usd) partsTitle.push(`USD ${marketSnapshot.usd}`);
-                mTitle.innerText = partsTitle.join(' • ');
-
-                const details = [];
-                if (marketSnapshot.ibovVar !== null) {
-                    const s = marketSnapshot.ibovVar >= 0 ? '▲' : '▼';
-                    details.push(`Bolsa local ${s} ${Math.abs(marketSnapshot.ibovVar).toFixed(2)}%`);
-                }
-                if (marketSnapshot.sp500 && marketSnapshot.sp500Var !== null) {
-                    const s = marketSnapshot.sp500Var >= 0 ? '▲' : '▼';
-                    details.push(`S&P 500 ${s} ${Math.abs(marketSnapshot.sp500Var).toFixed(2)}%`);
-                }
-                if (marketSnapshot.usdVar !== null) {
-                    const s = marketSnapshot.usdVar >= 0 ? '▲' : '▼';
-                    details.push(`Dólar ${s} ${Math.abs(marketSnapshot.usdVar).toFixed(2)}%`);
-                }
-                mDesc.innerText = details.length > 0 ? details.join(' | ') : 'Cotações atualizadas em tempo real.';
-                mFoot.innerText = 'Acompanhamento de renda variável e câmbio';
+            if (ibovLine) ibovLine.innerText = marketSnapshot.ibov ? `IBOV ${marketSnapshot.ibov}` : 'IBOV ---';
+            if (usdLine) usdLine.innerText = marketSnapshot.usd ? `DÓLAR ${marketSnapshot.usd}` : 'DÓLAR ---';
+            if (ibovVarEl) ibovVarEl.innerText = formatVarBadge(marketSnapshot.ibovVar);
+            if (sp500VarEl) {
+                const spBase = marketSnapshot.sp500 ? `${marketSnapshot.sp500} ` : '';
+                sp500VarEl.innerText = marketSnapshot.sp500Var !== null ? `${spBase}(${formatVarBadge(marketSnapshot.sp500Var)})` : '---';
             }
+            if (usdVarEl) usdVarEl.innerText = formatVarBadge(marketSnapshot.usdVar);
 
-            const jTitle = document.getElementById('pulse-macro-title');
-            const jDesc = document.getElementById('pulse-macro-desc');
-            if (marketSnapshot.selic || marketSnapshot.cdi || marketSnapshot.ipca) {
-                jTitle.innerText = marketSnapshot.selic ? `SELIC ${marketSnapshot.selic}` : (marketSnapshot.cdi ? `CDI ${marketSnapshot.cdi}` : `IPCA ${marketSnapshot.ipca}`);
-                const macroParts = [];
-                if (marketSnapshot.selic) macroParts.push(`Selic Meta: ${marketSnapshot.selic}`);
-                if (marketSnapshot.cdi) macroParts.push(`CDI Acum.: ${marketSnapshot.cdi}`);
-                if (marketSnapshot.ipca) macroParts.push(`IPCA 12M: ${marketSnapshot.ipca}`);
-                jDesc.innerText = macroParts.join(' • ');
-            }
+            const selicLine = document.getElementById('pulse-selic-line');
+            const mSelic = document.getElementById('pulse-macro-selic');
+            const mCdi = document.getElementById('pulse-macro-cdi');
+            const mIpca = document.getElementById('pulse-macro-ipca');
+
+            if (selicLine) selicLine.innerText = marketSnapshot.selic ? `SELIC ${marketSnapshot.selic}` : 'SELIC ---';
+            if (mSelic) mSelic.innerText = marketSnapshot.selic || '---';
+            if (mCdi) mCdi.innerText = marketSnapshot.cdi || '---';
+            if (mIpca) mIpca.innerText = marketSnapshot.ipca || '---';
 
             const rTitle = document.getElementById('pulse-radar-title');
             const rDesc = document.getElementById('pulse-radar-desc');
             const rFoot = document.getElementById('pulse-radar-foot');
             if (marketSnapshot.nextEvent) {
-                rTitle.innerText = marketSnapshot.nextEvent.indicador;
-                rDesc.innerText = `${marketSnapshot.nextEvent.dataHora}${marketSnapshot.nextEvent.projecao ? ' • Projeção: ' + marketSnapshot.nextEvent.projecao : ''}`;
-                rFoot.innerText = `Relevância: ${marketSnapshot.nextEvent.impacto || 'Monitoramento'}`;
+                if (rTitle) rTitle.innerText = marketSnapshot.nextEvent.indicador;
+                if (rDesc) rDesc.innerText = `${marketSnapshot.nextEvent.dataHora}${marketSnapshot.nextEvent.projecao ? ' • Projeção: ' + marketSnapshot.nextEvent.projecao : ''}`;
+                if (rFoot) rFoot.innerText = `Relevância: ${marketSnapshot.nextEvent.impacto || 'Monitoramento'}`;
             }
         }
 
@@ -1462,6 +1497,10 @@
                     
                     const nextId = blocks[bIdx];
                     const nxt = document.getElementById(nextId);
+
+                    if (nextId === 'block-pulse') {
+                        updatePulseCard();
+                    }
                     
                     if(nextId === 'block-publi') {
                         const imgPubli = document.getElementById('publi-img');
@@ -1573,7 +1612,7 @@
                         renderNewsSlide(newsList[newsIdx]);
                         newsIdx = (newsIdx + 1) % newsList.length;
                     }
-                }, 11000);
+                }, 14000);
 
                 const initialDuration = getBlockDuration(blocks[bIdx]);
                 startSceneProgress(initialDuration);
