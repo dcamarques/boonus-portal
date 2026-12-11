@@ -22,23 +22,25 @@
         :root { 
             --neon-color: #00ff88; 
             --positive-color: #00ff88; 
-            --negative-color: #ff3b3b;
-            --dark-bg: #050505; 
-            --panel-bg: #111; 
+            --negative-color: #ff4545;
+            --dark-bg: #060709; 
+            --panel-bg: #0e1014; 
             
-            --card-gradient: linear-gradient(145deg, #1a1a1a 0%, #0d0d0d 100%);
-            --glass-border-up: rgba(0, 255, 136, 0.5);
-            --glass-border-down: rgba(255, 59, 59, 0.5);
+            --card-surface: linear-gradient(155deg, #13161c 0%, #0b0d10 100%);
+            --border-subtle: rgba(255, 255, 255, 0.08);
+            --border-up: rgba(0, 255, 136, 0.28);
+            --border-down: rgba(255, 69, 69, 0.35);
             
-            --glow-up: 0 0 20px rgba(0, 255, 136, 0.15), inset 0 0 10px rgba(0, 255, 136, 0.05);
-            --glow-down: 0 0 20px rgba(255, 59, 59, 0.15), inset 0 0 10px rgba(255, 59, 59, 0.05);
+            --shadow-soft: 0 8px 24px rgba(0, 0, 0, 0.45);
+            --glow-highlight-up: 0 0 22px rgba(0, 255, 136, 0.14);
+            --glow-highlight-down: 0 0 22px rgba(255, 69, 69, 0.16);
         }
 
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
         html, body {
-            background: var(--dark-bg);
-            color: white;
+            background: radial-gradient(circle at 30% 20%, #0c0f14 0%, var(--dark-bg) 75%);
+            color: #f2f4f8;
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             margin: 0;
             padding: 0;
@@ -60,7 +62,7 @@
             align-items: center;
             padding: 10px 25px;
             background: var(--panel-bg);
-            border-bottom: 4px solid var(--neon-color);
+            border-bottom: 3px solid var(--neon-color);
             z-index: 10;
             transition: border-color 0.5s;
             min-height: 60px;
@@ -71,30 +73,30 @@
         .logo img { height: 35px; width: auto; max-width: 160px; object-fit: contain; transition: opacity 0.5s; }
         .clocks-container { display: flex; gap: 20px; align-items: center; justify-content: flex-end; }
         .clock-box { text-align: center; min-width: 85px; }
-        .label { font-size: 0.75rem; color: #FFFFFF; text-transform: uppercase; font-weight: bold; opacity: 0.8; letter-spacing: 0.5px; margin-bottom: 2px; }
-        .time { font-size: 1.5rem; font-weight: bold; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+        .label { font-size: 0.72rem; color: #9aa3b2; text-transform: uppercase; font-weight: 700; letter-spacing: 0.6px; margin-bottom: 2px; }
+        .time { font-size: 1.45rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 1px; color: #eef2f7; }
         #br-time { color: var(--neon-color); transition: color 0.5s; }
 
         .ticker-container {
             width: 100%;
             overflow: hidden;
-            background: #151515;
+            background: #101318;
             padding: 8px 0;
-            border-bottom: 1px solid #222;
+            border-bottom: 1px solid rgba(255,255,255,0.06);
             height: 40px;
             flex-shrink: 0;
             display: flex;
             align-items: center;
         }
         .ticker-content { display: inline-flex; animation: marquee 60s linear infinite; white-space: nowrap; will-change: transform; }
-        .stock-item { display: inline-flex; align-items: center; margin: 0 25px; font-size: 1.3rem; font-weight: 700; color: #eee; }
-        .ticker-badge { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--neon-color); background: rgba(0, 255, 136, 0.1); border: 1px solid rgba(0, 255, 136, 0.35); padding: 2px 7px; border-radius: 4px; margin-right: 14px; font-weight: 800; }
+        .stock-item { display: inline-flex; align-items: center; margin: 0 25px; font-size: 1.25rem; font-weight: 700; color: #e5e9f0; }
+        .ticker-badge { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--neon-color); background: rgba(0, 255, 136, 0.1); border: 1px solid rgba(0, 255, 136, 0.3); padding: 2px 7px; border-radius: 4px; margin-right: 14px; font-weight: 800; }
         
         .up { color: var(--positive-color); margin-left: 6px; } 
         .down { color: var(--negative-color); margin-left: 6px; }
 
         .main-container { flex: 1; display: flex; overflow: hidden; position: relative; min-height: 0; }
-        .content-area { flex: 4; position: relative; display: flex; justify-content: center; align-items: center; background: var(--dark-bg); cursor: pointer; min-width: 0; min-height: 0; overflow: hidden; }
+        .content-area { flex: 4; position: relative; display: flex; justify-content: center; align-items: center; cursor: pointer; min-width: 0; min-height: 0; overflow: hidden; }
         .display-block {
             position: absolute;
             inset: 0;
@@ -102,28 +104,49 @@
             height: 100%;
             display: none;
             opacity: 0;
-            transition: opacity 0.8s;
+            transition: opacity 0.85s ease;
             flex-direction: column;
             justify-content: center;
             align-items: center;
-            padding: 16px 20px;
+            padding: 18px 24px;
             text-align: center;
             overflow: hidden;
         }
 
+        /* BARRA DE PROGRESSO SUTIL DO CICLO */
+        .scene-progress-track {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 3px;
+            background: rgba(255,255,255,0.04);
+            z-index: 30;
+            pointer-events: none;
+        }
+        #scene-progress-bar {
+            height: 100%;
+            width: 0%;
+            background: var(--neon-color);
+            opacity: 0.7;
+            transition: width 0.25s linear;
+        }
+
         .block-heading {
-            color: var(--neon-color);
-            margin: 0 0 18px 0;
+            color: #ffffff;
+            margin: 0 0 20px 0;
             font-weight: 800;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             gap: 10px;
-            font-size: clamp(1.15rem, 2.2vw, 1.75rem);
+            font-size: clamp(1.15rem, 2.1vw, 1.7rem);
+            letter-spacing: 0.8px;
             flex-shrink: 0;
         }
+        .block-heading .accent { color: var(--neon-color); }
 
-        #pause-indicator { position: absolute; top: 15px; right: 15px; background: rgba(0, 0, 0, 0.85); color: var(--neon-color); padding: 7px 13px; border-radius: 8px; font-weight: bold; font-size: 0.85rem; z-index: 100; border: 1px solid var(--neon-color); display: none; }
+        #pause-indicator { position: absolute; top: 15px; right: 15px; background: rgba(10, 12, 16, 0.9); color: var(--neon-color); padding: 7px 13px; border-radius: 8px; font-weight: bold; font-size: 0.85rem; z-index: 100; border: 1px solid rgba(0,255,136,0.4); display: none; }
 
         #fullscreen-toggle-btn {
             position: fixed;
@@ -133,9 +156,9 @@
             width: 30px;
             height: 30px;
             padding: 0;
-            background: rgba(17, 17, 17, 0.8);
-            color: #999;
-            border: 1px solid #2b2b2b;
+            background: rgba(17, 20, 26, 0.8);
+            color: #9aa3b2;
+            border: 1px solid #2b303b;
             border-radius: 6px;
             cursor: pointer;
             display: inline-flex;
@@ -153,59 +176,120 @@
         }
         #fullscreen-toggle-btn .material-symbols-outlined { font-size: 16px; color: inherit; }
 
+        /* CENA PULSO DO DIA (SÍNTESE EXECUTIVA DE 10 SEGUNDOS) */
+        .pulse-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 18px;
+            width: 94%;
+            max-width: 1450px;
+            align-items: stretch;
+        }
+        .pulse-card {
+            background: var(--card-surface);
+            border: 1px solid var(--border-subtle);
+            border-top: 3px solid var(--neon-color);
+            border-radius: 14px;
+            padding: 22px 20px;
+            box-shadow: var(--shadow-soft);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            text-align: left;
+            min-height: 210px;
+        }
+        .pulse-tag {
+            font-size: 0.74rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: var(--neon-color);
+            margin-bottom: 10px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .pulse-main-val {
+            font-size: clamp(1.55rem, 2.5vw, 2.3rem);
+            font-weight: 900;
+            color: #ffffff;
+            line-height: 1.15;
+            margin-bottom: 8px;
+        }
+        .pulse-detail {
+            font-size: 0.96rem;
+            color: #b4bcc8;
+            line-height: 1.4;
+        }
+        .pulse-footer-pill {
+            margin-top: 14px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255,255,255,0.06);
+            font-size: 0.84rem;
+            color: #8f98a8;
+            font-weight: 600;
+        }
+
+        /* GRADES MACRO, AGENDA, OPORTUNIDADES E MOEDAS */
         .macro-grid, .agenda-grid, .opportunities-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 92%; max-width: 1400px; align-items: stretch; }
-        .coins-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; width: 95%; max-width: 1500px; align-items: stretch; }
-        .card-column { display: flex; flex-direction: column; gap: 14px; min-width: 0; justify-content: center; }
+        .coins-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; width: 95%; max-width: 1500px; align-items: stretch; }
+        .card-column { display: flex; flex-direction: column; gap: 15px; min-width: 0; justify-content: center; }
         
         .info-card { 
-            background: var(--card-gradient); 
-            padding: 12px 18px; 
+            background: var(--card-surface); 
+            padding: 14px 18px; 
             border-radius: 12px; 
-            border: 2px solid var(--glass-border-up);
-            box-shadow: var(--glow-up);
+            border: 1px solid var(--border-subtle);
+            box-shadow: var(--shadow-soft);
             position: relative; 
             min-height: 118px; 
             display: flex; 
             align-items: center;
             gap: 14px;
-            transition: all 0.4s ease;
+            transition: border-color 0.4s ease, box-shadow 0.4s ease;
             min-width: 0;
         }
-        .info-card.falling { border-color: var(--glass-border-down); box-shadow: var(--glow-down); }
+        .info-card.highlight-up { border-color: var(--border-up); box-shadow: var(--shadow-soft), var(--glow-highlight-up); }
+        .info-card.falling { border-color: var(--border-down); box-shadow: var(--shadow-soft), var(--glow-highlight-down); }
 
-        .card-icon { width: 72px; height: 72px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: transparent; border: none; box-shadow: none; }
-        .card-icon img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.6)); }
+        .card-icon { width: 68px; height: 68px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: transparent; border: none; box-shadow: none; }
+        .card-icon img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.5)); }
         
-        .material-symbols-outlined { font-size: 36px; font-weight: 300; color: #888; }
-        .currency-icon { width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,0.03); border: 1px solid #333; display:flex; align-items:center; justify-content:center; }
+        .material-symbols-outlined { font-size: 34px; font-weight: 300; color: #9aa3b2; }
+        .currency-icon { width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.09); display:flex; align-items:center; justify-content:center; }
 
         .card-data { flex: 1; display: flex; flex-direction: column; justify-content: center; text-align: left; min-width: 0; }
-        .card-data h3 { color: #fff; margin: 0 0 4px 0; font-size: 0.95rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px; line-height: 1.2; }
+        .card-data h3 { color: #b4bcc8; margin: 0 0 4px 0; font-size: 0.88rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.6px; line-height: 1.2; }
         
         .coins-grid .info-val { font-size: clamp(1.3rem, 1.9vw, 1.7rem); }
-        .info-val { font-size: clamp(1.45rem, 2.3vw, 2.05rem); font-weight: 900; display: block; color: #fff; line-height: 1.05; word-break: break-word; }
+        .info-val { font-size: clamp(1.45rem, 2.3vw, 2.05rem); font-weight: 900; display: block; color: #fff; line-height: 1.05; word-break: break-word; font-variant-numeric: tabular-nums; }
         
-        .info-sub { font-size: 0.9rem; font-weight: 600; margin-top: 6px; color: #aaa; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+        .info-sub { font-size: 0.88rem; font-weight: 600; margin-top: 6px; color: #8f98a8; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
         
-        .badge-pill { padding: 3px 8px; border-radius: 6px; font-size: 0.85rem; font-weight: 800; display: inline-flex; align-items: center; gap: 4px; }
-        .badge-up { background-color: rgba(0, 255, 136, 0.15); color: var(--positive-color); }
-        .info-card.falling .badge-pill { background-color: var(--negative-color); color: #fff; }
+        .badge-pill { padding: 3px 8px; border-radius: 6px; font-size: 0.84rem; font-weight: 800; display: inline-flex; align-items: center; gap: 4px; }
+        .badge-up { background-color: rgba(0, 255, 136, 0.14); color: var(--positive-color); }
+        .info-card.falling .badge-pill { background-color: rgba(255, 69, 69, 0.2); color: #ff6b6b; border: 1px solid rgba(255, 69, 69, 0.35); }
         
-        .sparkline-box { width: 92px; height: 46px; flex-shrink: 0; margin-left: auto; display: flex; align-items: center; }
-        .coins-grid .sparkline-box { width: 66px; height: 38px; margin-left: 0; }
+        .sparkline-box { width: 88px; height: 44px; flex-shrink: 0; margin-left: auto; display: flex; align-items: center; opacity: 0.9; }
+        .coins-grid .sparkline-box { width: 64px; height: 36px; margin-left: 0; }
         
-        .country-flag { position: absolute; top: 10px; right: 12px; width: 26px; height: auto; border-radius: 3px; opacity: 0.95; box-shadow: 0 2px 5px rgba(0,0,0,0.5); }
+        .country-flag { position: absolute; top: 10px; right: 12px; width: 25px; height: auto; border-radius: 3px; opacity: 0.9; box-shadow: 0 2px 5px rgba(0,0,0,0.45); }
 
         .dynamic-card {
-            background: var(--card-gradient);
-            padding: 15px 18px;
+            background: var(--card-surface);
+            padding: 16px 18px;
             border-radius: 12px;
-            border: 2px solid var(--glass-border-up);
-            box-shadow: var(--glow-up);
+            border: 1px solid var(--border-subtle);
+            border-left: 4px solid var(--neon-color);
+            box-shadow: var(--shadow-soft);
             display: flex;
             align-items: center;
             gap: 14px;
             min-width: 0;
+        }
+        .dynamic-card.high-impact {
+            border-color: rgba(0, 255, 136, 0.35);
+            box-shadow: var(--shadow-soft), var(--glow-highlight-up);
         }
         .dynamic-card-logo {
             width: 52px;
@@ -217,19 +301,67 @@
             flex-shrink: 0;
         }
         .dynamic-card-body { flex: 1; text-align: left; min-width: 0; }
-        .dynamic-card-kicker { color: #fff; margin: 0 0 4px 0; font-size: 0.9rem; line-height: 1.2; }
-        .dynamic-card-title { font-size: clamp(1.25rem, 2vw, 1.95rem); font-weight: 900; color: #fff; line-height: 1.1; word-break: break-word; }
+        .dynamic-card-kicker { color: #9aa3b2; margin: 0 0 4px 0; font-size: 0.86rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.2; }
+        .dynamic-card-title { font-size: clamp(1.25rem, 2vw, 1.9rem); font-weight: 900; color: #fff; line-height: 1.12; word-break: break-word; }
         .dynamic-card-sub { font-size: 0.9rem; font-weight: 600; margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 
-        #news-title { font-size: clamp(1.25rem, 2.5vw, 2.3rem); font-weight: 800; line-height: 1.25; max-width: 92%; margin-top: 14px; text-shadow: 0 4px 15px rgba(0,0,0,0.8); transition: opacity 0.35s ease; }
-        .news-image { width: auto; max-width: 85%; max-height: 40vh; border-radius: 12px; object-fit: contain; margin-bottom: 10px; border: 2px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,0.5); transition: opacity 0.35s ease; }
+        /* NOTÍCIAS COM MICRO-CONTEXTO */
+        .news-wrapper {
+            max-width: 1120px;
+            width: 92%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .news-meta-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 6px;
+        }
+        #news-source {
+            color: var(--neon-color);
+            font-weight: 900;
+            text-transform: uppercase;
+            font-size: 0.92rem;
+            letter-spacing: 1.4px;
+        }
+        .news-context-pill {
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #d6dde8;
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.12);
+            padding: 3px 10px;
+            border-radius: 99px;
+        }
+        #news-title {
+            font-size: clamp(1.25rem, 2.45vw, 2.25rem);
+            font-weight: 800;
+            line-height: 1.26;
+            max-width: 100%;
+            margin-top: 12px;
+            color: #ffffff;
+            text-shadow: 0 4px 16px rgba(0,0,0,0.75);
+        }
+        #news-takeaway {
+            margin-top: 12px;
+            font-size: clamp(0.92rem, 1.25vw, 1.08rem);
+            color: #b4bcc8;
+            max-width: 86%;
+            line-height: 1.38;
+        }
+        .news-image { width: auto; max-width: 82%; max-height: 36vh; border-radius: 12px; object-fit: contain; margin-bottom: 10px; border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 12px 32px rgba(0,0,0,0.55); }
         
-        .sidebar-qr { flex: 1.2; background: #0a0a0a; display: flex; flex-direction: column; justify-content: center; align-items: center; border-left: 2px solid #1a1a1a; padding: 20px; cursor: pointer; position: relative; flex-shrink: 0; overflow: hidden; }
+        /* BARRA LATERAL CONTEXTUAL + QR CODE */
+        .sidebar-qr { flex: 1.2; background: #0a0c10; display: flex; flex-direction: column; justify-content: center; align-items: center; border-left: 1px solid rgba(255,255,255,0.08); padding: 20px; cursor: pointer; position: relative; flex-shrink: 0; overflow: hidden; }
         .qr-section { display: flex; flex-direction: column; align-items: center; justify-content: center; }
-        .qr-box { background: white; padding: 12px; border-radius: 12px; width: 170px; height: 170px; margin-bottom: 18px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .qr-context-kicker { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; color: #8f98a8; font-weight: 700; margin-bottom: 10px; text-align: center; }
+        .qr-box { background: white; padding: 12px; border-radius: 12px; width: 170px; height: 170px; margin-bottom: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
         .qr-box img { width: 100%; height: 100%; object-fit: contain; }
-        .qr-text { font-size: 1.05rem; font-weight: 800; color: var(--neon-color); text-align: center; line-height: 1.3; }
-        .version-tag { font-size: 0.65rem; color: #444; position: absolute; bottom: 8px; right: 10px; }
+        .qr-text { font-size: 1.02rem; font-weight: 800; color: var(--neon-color); text-align: center; line-height: 1.32; transition: opacity 0.3s ease; }
+        .version-tag { font-size: 0.65rem; color: #4a5160; position: absolute; bottom: 8px; right: 10px; }
 
         @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
 
@@ -246,6 +378,9 @@
             .display-block { justify-content: center; padding: 10px 14px; overflow: hidden; }
             .block-heading { margin-bottom: 10px; font-size: 1.25rem; }
 
+            .pulse-grid { grid-template-columns: repeat(3, 1fr); width: 96%; gap: 10px; }
+            .pulse-card { min-height: 150px; padding: 14px; }
+
             .coins-grid { grid-template-columns: repeat(3, 1fr); width: 96%; gap: 10px; }
             .macro-grid, .agenda-grid, .opportunities-grid { width: 96%; gap: 10px; }
             .card-column { gap: 10px; }
@@ -255,7 +390,7 @@
             .coins-grid .info-val { font-size: 1.15rem; }
             .dynamic-card { padding: 10px 12px; gap: 10px; }
             .dynamic-card-logo { width: 42px; height: 42px; }
-            .news-image { max-height: 30vh; }
+            .news-image { max-height: 28vh; }
 
             .sidebar-qr {
                 flex: none;
@@ -263,9 +398,10 @@
                 flex-direction: row;
                 justify-content: center;
                 border-left: none;
-                border-top: 2px solid #1a1a1a;
+                border-top: 1px solid rgba(255,255,255,0.08);
                 padding: 8px 16px 8px 56px;
             }
+            .qr-context-kicker { display: none; }
             .qr-section { flex-direction: row; gap: 12px; }
             .qr-box { width: 54px; height: 54px; padding: 5px; margin-bottom: 0; border-radius: 8px; }
             .qr-text { text-align: left; font-size: 0.88rem; }
@@ -295,18 +431,19 @@
             #block-news { justify-content: center; }
             .block-heading { margin-bottom: 12px; font-size: 1.1rem; }
 
-            .macro-grid, .agenda-grid, .opportunities-grid, .coins-grid {
+            .pulse-grid, .macro-grid, .agenda-grid, .opportunities-grid, .coins-grid {
                 grid-template-columns: 1fr;
                 width: 100%;
                 gap: 10px;
             }
+            .pulse-card { min-height: 120px; padding: 14px; }
             .card-column { gap: 10px; }
 
-            .info-card { min-height: 98px; padding: 10px 14px; gap: 12px; }
+            .info-card { min-height: 96px; padding: 10px 14px; gap: 12px; }
             .card-icon { width: 48px; height: 48px; }
             .currency-icon { width: 42px; height: 42px; }
             .material-symbols-outlined { font-size: 28px; }
-            .card-data h3 { font-size: 0.85rem; }
+            .card-data h3 { font-size: 0.84rem; }
             .info-sub { font-size: 0.82rem; margin-top: 4px; }
             .badge-pill { font-size: 0.78rem; padding: 2px 6px; }
             .sparkline-box, .coins-grid .sparkline-box { width: 64px; height: 36px; }
@@ -314,11 +451,12 @@
 
             .dynamic-card { padding: 12px 14px; gap: 12px; }
             .dynamic-card-logo { width: 44px; height: 44px; }
-            .dynamic-card-kicker { font-size: 0.85rem; }
+            .dynamic-card-kicker { font-size: 0.82rem; }
             .dynamic-card-sub { font-size: 0.82rem; }
 
-            .news-image { max-width: 95%; max-height: 30vh; }
+            .news-image { max-width: 95%; max-height: 28vh; }
             #news-title { max-width: 96%; margin-top: 10px; }
+            #news-takeaway { max-width: 96%; font-size: 0.86rem; }
 
             .sidebar-qr {
                 flex: none;
@@ -326,9 +464,10 @@
                 flex-direction: row;
                 justify-content: center;
                 border-left: none;
-                border-top: 2px solid #1a1a1a;
+                border-top: 1px solid rgba(255,255,255,0.08);
                 padding: 8px 12px 8px 54px;
             }
+            .qr-context-kicker { display: none; }
             .qr-section { flex-direction: row; gap: 12px; }
             .qr-box { width: 52px; height: 52px; padding: 5px; margin-bottom: 0; border-radius: 8px; }
             .qr-text { text-align: left; font-size: 0.82rem; }
@@ -355,27 +494,71 @@
 
     <div class="main-container">
         <div class="content-area" id="interactive-area" title="Toque para pausar a rotação">
+            <div class="scene-progress-track"><div id="scene-progress-bar"></div></div>
             <div id="pause-indicator">⏸️ PAUSADO</div>
+
+            <!-- CENA 1: PULSO DO DIA (SÍNTESE EXECUTIVA DE 10 SEGUNDOS) -->
+            <div id="block-pulse" class="display-block" style="display: flex; opacity: 1;">
+                <h2 class="block-heading">
+                    <span class="material-symbols-outlined accent">bolt</span> PULSO DO MERCADO <span class="accent">• AGORA</span>
+                </h2>
+                <div class="pulse-grid">
+                    <div class="pulse-card">
+                        <div>
+                            <div class="pulse-tag"><span class="material-symbols-outlined" style="font-size:18px; color:var(--neon-color);">candlestick_chart</span> TERMÔMETRO DE MERCADO</div>
+                            <div class="pulse-main-val" id="pulse-market-title">Sincronizando...</div>
+                            <div class="pulse-detail" id="pulse-market-desc">Acompanhando Ibovespa, S&amp;P 500 e Dólar comercial em tempo real.</div>
+                        </div>
+                        <div class="pulse-footer-pill" id="pulse-market-foot">Referência intradiária</div>
+                    </div>
+                    <div class="pulse-card">
+                        <div>
+                            <div class="pulse-tag"><span class="material-symbols-outlined" style="font-size:18px; color:var(--neon-color);">account_balance</span> JUROS &amp; INFLAÇÃO</div>
+                            <div class="pulse-main-val" id="pulse-macro-title">SELIC • CDI • IPCA</div>
+                            <div class="pulse-detail" id="pulse-macro-desc">Carregando taxas de referência da economia brasileira.</div>
+                        </div>
+                        <div class="pulse-footer-pill" id="pulse-macro-foot">Base para alocação e liquidez</div>
+                    </div>
+                    <div class="pulse-card">
+                        <div>
+                            <div class="pulse-tag"><span class="material-symbols-outlined" style="font-size:18px; color:var(--neon-color);">event_upcoming</span> PRÓXIMO RADAR</div>
+                            <div class="pulse-main-val" id="pulse-radar-title">Agenda Econômica</div>
+                            <div class="pulse-detail" id="pulse-radar-desc">Monitorando indicadores e decisões relevantes do dia.</div>
+                        </div>
+                        <div class="pulse-footer-pill" id="pulse-radar-foot">Atualização automática</div>
+                    </div>
+                </div>
+            </div>
             
-            <div id="block-news" class="display-block" style="display: flex; opacity: 1;">
-                <img id="news-img" class="news-image" src="" style="display:none;" onerror="this.style.display='none'">
-                <div id="news-source" style="color:var(--neon-color); font-weight:900; text-transform:uppercase; font-size: 1rem; letter-spacing: 1.5px;">Radar Financeiro</div>
-                <div id="news-title" class="news-wait-text">Atualizando base de dados...</div>
+            <!-- CENA 2: NOTÍCIAS COM CONTEXTO (45s) -->
+            <div id="block-news" class="display-block">
+                <div class="news-wrapper">
+                    <img id="news-img" class="news-image" src="" style="display:none;" onerror="this.style.display='none'">
+                    <div class="news-meta-row">
+                        <div id="news-source">Radar Financeiro</div>
+                        <span class="news-context-pill" id="news-topic-badge">Mercado &amp; Economia</span>
+                    </div>
+                    <div id="news-title" class="news-wait-text">Atualizando base de dados...</div>
+                    <div id="news-takeaway">Acompanhe os principais fatos que movimentam juros, câmbio e investimentos.</div>
+                </div>
             </div>
 
+            <!-- CENA 3: OPORTUNIDADES DO DIA -->
             <div id="block-opps" class="display-block">
-                <h2 id="title-opps" class="block-heading">OPORTUNIDADES DO DIA</h2>
+                <h2 id="title-opps" class="block-heading"><span class="material-symbols-outlined accent">diamond</span> OPORTUNIDADES DO DIA</h2>
                 <div id="opps-container" class="opportunities-grid"></div>
             </div>
 
+            <!-- CENA 4: MÍDIA / PUBLICIDADE -->
             <div id="block-publi" class="display-block">
                 <img id="publi-img" src="" style="width:100%; height:100%; object-fit: contain; display:none;" onerror="this.style.display='none'">
                 <video id="publi-vid" style="width:100%; height:100%; object-fit: contain; display:none;" autoplay loop muted playsinline></video>
             </div>
 
+            <!-- CENA 5: INDICADORES MACRO E ÍNDICES -->
             <div id="block-macro" class="display-block">
                 <h2 class="block-heading">
-                    <span class="material-symbols-outlined" style="color:var(--neon-color);">monitoring</span> INDICADORES MACRO E ÍNDICES
+                    <span class="material-symbols-outlined accent">monitoring</span> INDICADORES MACRO E ÍNDICES
                 </h2>
                 <div class="macro-grid">
                     <div class="card-column">
@@ -436,14 +619,16 @@
                 </div>
             </div>
 
+            <!-- CENA 6: RADAR ECONÔMICO -->
             <div id="block-agenda" class="display-block">
-                <h2 id="title-agenda" class="block-heading">RADAR ECONÔMICO</h2>
+                <h2 id="title-agenda" class="block-heading"><span class="material-symbols-outlined accent">radar</span> RADAR ECONÔMICO</h2>
                 <div id="agenda-container" class="agenda-grid"></div>
             </div>
 
+            <!-- CENA 7: CÂMBIO GLOBAL -->
             <div id="block-coins" class="display-block">
                 <h2 class="block-heading">
-                    <span class="material-symbols-outlined" style="color:var(--neon-color);">public</span> CÂMBIO GLOBAL (LIVE)
+                    <span class="material-symbols-outlined accent">public</span> CÂMBIO GLOBAL (LIVE)
                 </h2>
                 <div class="coins-grid">
                     <div class="info-card" id="card-usd">
@@ -489,12 +674,13 @@
 
         <div class="sidebar-qr" onclick="handleSidebarAction()">
             <div class="qr-section">
+                <div class="qr-context-kicker" id="qr-context-kicker">Atendimento Direto</div>
                 <div class="qr-box">
                     <img id="qr-sidebar-img" src="" alt="QR Code" style="display:none;">
                 </div>
                 <div class="qr-text" id="qr-sidebar-text">DÚVIDAS? ESCANEIE<br>FALE COM O ASSESSOR</div>
             </div>
-            <div class="version-tag">v: 3.0 (News 45s Parallel + Last Session Ticker)</div>
+            <div class="version-tag">v: 4.0 (Pulse + Contextual UX)</div>
         </div>
     </div>
 
@@ -505,15 +691,31 @@
     <script>
         let cycleTimeout = null;
         let pauseTimeout = null;
+        let progressInterval = null;
+        let sceneStartTime = Date.now();
+        let sceneDuration = 18000;
         let isPaused = false;
         let bIdx = 0;
         let pIdx = 0;
-        const blocks = ['block-news', 'block-opps', 'block-publi', 'block-macro', 'block-agenda', 'block-coins'];
+
+        const blocks = ['block-pulse', 'block-news', 'block-opps', 'block-publi', 'block-macro', 'block-agenda', 'block-coins'];
         let newsList = [];
         let newsIdx = 0;
         let wakeLock = null;
-        
         let shouldRefresh = false;
+
+        let marketSnapshot = {
+            selic: null,
+            ipca: null,
+            cdi: null,
+            ibov: null,
+            ibovVar: null,
+            sp500: null,
+            sp500Var: null,
+            usd: null,
+            usdVar: null,
+            nextEvent: null
+        };
 
         const SUPABASE_URL = 'https://vlnzhrhzzhbzdvhmsuap.supabase.co'; 
         const SUPABASE_KEY = 'sb_publishable_fmqGGaxEPBatRTMzL5sTnw_FWrgvqr6'; 
@@ -540,16 +742,16 @@
             return `<svg viewBox="0 0 100 40" width="100%" height="100%">
                 <defs>
                     <linearGradient id="gradUp" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stop-color="var(--positive-color)" stop-opacity="0.35" />
+                        <stop offset="0%" stop-color="var(--positive-color)" stop-opacity="0.32" />
                         <stop offset="100%" stop-color="var(--positive-color)" stop-opacity="0.0" />
                     </linearGradient>
                     <linearGradient id="gradDown" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stop-color="var(--negative-color)" stop-opacity="0.35" />
+                        <stop offset="0%" stop-color="var(--negative-color)" stop-opacity="0.32" />
                         <stop offset="100%" stop-color="var(--negative-color)" stop-opacity="0.0" />
                     </linearGradient>
                 </defs>
                 <path d="${areaPath}" fill="url(#${fillId})" />
-                <path d="${linePath}" fill="none" stroke="${color}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="${linePath}" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>`;
         }
 
@@ -633,14 +835,91 @@
             }
         }
 
-        function applyResponsiveQrText() {
+        function applyContextualSidebar(blockId) {
             const qrTextEl = document.getElementById('qr-sidebar-text');
+            const kickerEl = document.getElementById('qr-context-kicker');
             if (!qrTextEl) return;
+
             if (window.innerWidth <= 680) {
                 qrTextEl.innerHTML = 'DÚVIDAS? TOQUE AQUI E FALE<br>COM O ASSESSOR';
-            } else {
-                qrTextEl.innerHTML = 'DÚVIDAS? ESCANEIE<br>FALE COM O ASSESSOR';
+                return;
             }
+
+            const map = {
+                'block-pulse': { k: 'Visão Geral', t: 'QUER ANALISAR SUA<br>CARTEIRA HOJE?' },
+                'block-news': { k: 'Cenário & Notícias', t: 'IMPACTO NO SEU<br>PORTFÓLIO? FALE CONOSCO' },
+                'block-opps': { k: 'Taxas & Produtos', t: 'RESERVE ESSA TAXA<br>COM O ASSESSOR' },
+                'block-publi': { k: 'Atendimento', t: 'DÚVIDAS? ESCANEIE<br>FALE COM O ASSESSOR' },
+                'block-macro': { k: 'Juros & Índices', t: 'COMO POSICIONAR EM<br>RENDA FIXA E BOLSA?' },
+                'block-agenda': { k: 'Radar Econômico', t: 'PREPARE SUA CARTEIRA<br>PARA OS PRÓXIMOS DADOS' },
+                'block-coins': { k: 'Proteção Cambial', t: 'DÓLAR E CÂMBIO:<br>FALE COM O ASSESSOR' }
+            };
+            const ctx = map[blockId] || { k: 'Atendimento Direto', t: 'DÚVIDAS? ESCANEIE<br>FALE COM O ASSESSOR' };
+            if (kickerEl) kickerEl.textContent = ctx.k;
+            qrTextEl.innerHTML = ctx.t;
+        }
+
+        function updatePulseCard() {
+            const mTitle = document.getElementById('pulse-market-title');
+            const mDesc = document.getElementById('pulse-market-desc');
+            const mFoot = document.getElementById('pulse-market-foot');
+
+            if (marketSnapshot.ibov || marketSnapshot.usd) {
+                const partsTitle = [];
+                if (marketSnapshot.ibov) partsTitle.push(`IBOV ${marketSnapshot.ibov}`);
+                if (marketSnapshot.usd) partsTitle.push(`USD ${marketSnapshot.usd}`);
+                mTitle.innerText = partsTitle.join(' • ');
+
+                const details = [];
+                if (marketSnapshot.ibovVar !== null) {
+                    const s = marketSnapshot.ibovVar >= 0 ? '▲' : '▼';
+                    details.push(`Bolsa local ${s} ${Math.abs(marketSnapshot.ibovVar).toFixed(2)}%`);
+                }
+                if (marketSnapshot.sp500 && marketSnapshot.sp500Var !== null) {
+                    const s = marketSnapshot.sp500Var >= 0 ? '▲' : '▼';
+                    details.push(`S&P 500 ${s} ${Math.abs(marketSnapshot.sp500Var).toFixed(2)}%`);
+                }
+                if (marketSnapshot.usdVar !== null) {
+                    const s = marketSnapshot.usdVar >= 0 ? '▲' : '▼';
+                    details.push(`Dólar ${s} ${Math.abs(marketSnapshot.usdVar).toFixed(2)}%`);
+                }
+                mDesc.innerText = details.length > 0 ? details.join(' | ') : 'Cotações atualizadas em tempo real.';
+                mFoot.innerText = 'Acompanhamento de renda variável e câmbio';
+            }
+
+            const jTitle = document.getElementById('pulse-macro-title');
+            const jDesc = document.getElementById('pulse-macro-desc');
+            if (marketSnapshot.selic || marketSnapshot.cdi || marketSnapshot.ipca) {
+                jTitle.innerText = marketSnapshot.selic ? `SELIC ${marketSnapshot.selic}` : (marketSnapshot.cdi ? `CDI ${marketSnapshot.cdi}` : `IPCA ${marketSnapshot.ipca}`);
+                const macroParts = [];
+                if (marketSnapshot.selic) macroParts.push(`Selic Meta: ${marketSnapshot.selic}`);
+                if (marketSnapshot.cdi) macroParts.push(`CDI Acum.: ${marketSnapshot.cdi}`);
+                if (marketSnapshot.ipca) macroParts.push(`IPCA 12M: ${marketSnapshot.ipca}`);
+                jDesc.innerText = macroParts.join(' • ');
+            }
+
+            const rTitle = document.getElementById('pulse-radar-title');
+            const rDesc = document.getElementById('pulse-radar-desc');
+            const rFoot = document.getElementById('pulse-radar-foot');
+            if (marketSnapshot.nextEvent) {
+                rTitle.innerText = marketSnapshot.nextEvent.indicador;
+                rDesc.innerText = `${marketSnapshot.nextEvent.dataHora}${marketSnapshot.nextEvent.projecao ? ' • Projeção: ' + marketSnapshot.nextEvent.projecao : ''}`;
+                rFoot.innerText = `Relevância: ${marketSnapshot.nextEvent.impacto || 'Monitoramento'}`;
+            }
+        }
+
+        function startSceneProgress(durationMs) {
+            sceneStartTime = Date.now();
+            sceneDuration = durationMs;
+            const bar = document.getElementById('scene-progress-bar');
+            if (bar) bar.style.width = '0%';
+            if (progressInterval) clearInterval(progressInterval);
+            progressInterval = setInterval(() => {
+                if (isPaused) return;
+                const elapsed = Date.now() - sceneStartTime;
+                const pct = Math.min(100, (elapsed / sceneDuration) * 100);
+                if (bar) bar.style.width = pct + '%';
+            }, 250);
         }
 
         async function requestWakeLock() {
@@ -687,7 +966,7 @@
                 qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(TENANT_CONFIG.qrData)}`;
                 qrImg.style.display = 'block';
             }
-            applyResponsiveQrText();
+            applyContextualSidebar(blocks[bIdx]);
             
             if (TENANT_CONFIG.urlContador) {
                 try {
@@ -778,7 +1057,7 @@
                     if (cols.length >= 3) {
                         if (cardCount === 3) html += '</div><div class="card-column">';
                         const [classe, ativo, taxa, destaque, logoUrl] = cols;
-                        html += `<div class="dynamic-card">
+                        html += `<div class="dynamic-card high-impact">
                             ${logoUrl ? `<img src="${logoUrl}" class="dynamic-card-logo" onerror="this.style.display='none'">` : ''}
                             <div class="dynamic-card-body">
                                 <h3 class="dynamic-card-kicker">${classe}</h3>
@@ -811,6 +1090,7 @@
                 
                 let cardCount = 0;
                 let html = '<div class="card-column">';
+                let firstEvent = null;
                 
                 data.forEach((cols, idx) => {
                     if (idx >= 6) return;
@@ -818,12 +1098,15 @@
                         if (cardCount === 3) html += '</div><div class="card-column">';
                         const [dataHora, indicador, impacto, projecao] = cols;
                         const isAlto = impacto && impacto.toUpperCase().includes('ALTO');
-                        const impColor = isAlto ? 'var(--neon-color)' : '#888';
-                        const impStars = isAlto ? '★★★ ALTO' : '★★☆ MÉDIO';
-                        html += `<div class="dynamic-card" style="border-color:${impColor}; box-shadow: 0 0 15px rgba(255,255,255,0.05);">
+                        const impColor = isAlto ? 'var(--neon-color)' : '#9aa3b2';
+                        const impStars = isAlto ? '★★★ ALTO IMPACTO' : '★★☆ MÉDIO';
+                        if (!firstEvent || (isAlto && !firstEvent.isAlto)) {
+                            firstEvent = { dataHora, indicador, impacto: isAlto ? 'Alto Impacto' : 'Médio Impacto', projecao, isAlto };
+                        }
+                        html += `<div class="dynamic-card ${isAlto ? 'high-impact' : ''}" style="border-left-color:${impColor};">
                             <div class="dynamic-card-body">
                                 <h3 class="dynamic-card-kicker">${dataHora}</h3>
-                                <div class="dynamic-card-title" style="font-size:clamp(1.15rem, 1.8vw, 1.6rem); line-height:1.2;">${indicador}</div>
+                                <div class="dynamic-card-title" style="font-size:clamp(1.15rem, 1.8vw, 1.55rem); line-height:1.2;">${indicador}</div>
                                 <div class="dynamic-card-sub" style="color:${impColor};">${impStars} <span style="color:#aaa;">${projecao ? projecao : ''}</span></div>
                             </div>
                         </div>`;
@@ -833,6 +1116,8 @@
                 
                 if (cardCount > 0) {
                     container.innerHTML = html + '</div>';
+                    marketSnapshot.nextEvent = firstEvent;
+                    updatePulseCard();
                 } else {
                     container.innerHTML = '';
                 }
@@ -869,11 +1154,18 @@
                         else if (indice.includes('CDI')) { valId = 'cdi-val'; isPercentOnly = true; }
                         
                         if (valId && !isNaN(price) && price > 0) {
+                            const formatted = price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
                             if (isPercentOnly) { 
-                                document.getElementById(valId).innerText = price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%'; 
+                                document.getElementById(valId).innerText = formatted + '%';
+                                if (valId === 'selic-val') marketSnapshot.selic = formatted + '%';
+                                if (valId === 'ipca-val') marketSnapshot.ipca = formatted + '%';
+                                if (valId === 'cdi-val') marketSnapshot.cdi = formatted + '%';
                             } 
                             else {
-                                document.getElementById(valId).innerText = price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                                document.getElementById(valId).innerText = formatted;
+                                if (valId === 'ibov-val') { marketSnapshot.ibov = formatted; marketSnapshot.ibovVar = variation; }
+                                if (valId === 'sp500-val') { marketSnapshot.sp500 = formatted; marketSnapshot.sp500Var = variation; }
+
                                 const varEl = document.getElementById(varId);
                                 const cardEl = document.getElementById(cardId);
                                 const sparkEl = document.getElementById(sparkId);
@@ -883,8 +1175,9 @@
                                     varEl.innerText = (isUp ? '▲ ' : '▼ ') + Math.abs(variation).toFixed(2) + '%'; 
                                     
                                     if(cardEl) {
+                                        cardEl.classList.remove('falling', 'highlight-up');
                                         if (isUp) {
-                                            cardEl.classList.remove('falling');
+                                            if (variation >= 0.8) cardEl.classList.add('highlight-up');
                                             varEl.className = "badge-pill badge-up";
                                         } else {
                                             cardEl.classList.add('falling');
@@ -897,6 +1190,7 @@
                         }
                     }
                 });
+                updatePulseCard();
             } catch (e) { }
         }
 
@@ -910,8 +1204,13 @@
                 const dB = await r.json();
                 
                 const updateC = (id, cur) => {
-                    document.getElementById(`${id}-val`).innerText = 'R$ ' + parseFloat(cur.bid).toFixed(2);
+                    const valFmt = 'R$ ' + parseFloat(cur.bid).toFixed(2);
+                    document.getElementById(`${id}-val`).innerText = valFmt;
                     const pct = parseFloat(cur.pctChange);
+                    if (id === 'usd') {
+                        marketSnapshot.usd = valFmt;
+                        marketSnapshot.usdVar = pct;
+                    }
                     const varEl = document.getElementById(`${id}-var`);
                     const cardEl = document.getElementById(`card-${id}`);
                     const sparkEl = document.getElementById(`${id}-spark`);
@@ -920,8 +1219,9 @@
                     varEl.innerText = (isUp ? '▲ ' : '▼ ') + Math.abs(pct).toFixed(2) + '%';
                     
                     if(cardEl) {
+                        cardEl.classList.remove('falling', 'highlight-up');
                         if (isUp) {
-                            cardEl.classList.remove('falling');
+                            if (pct >= 0.8) cardEl.classList.add('highlight-up');
                             varEl.className = "badge-pill badge-up";
                         } else {
                             cardEl.classList.add('falling');
@@ -936,18 +1236,50 @@
                 if(dB.GBPBRL) updateC('gbp', dB.GBPBRL);
                 if(dB.CNYBRL) updateC('cny', dB.CNYBRL); 
                 if(dB.CHFBRL) updateC('chf', dB.CHFBRL);
+                updatePulseCard();
             } catch(e) {}
+        }
+
+        function classifyNewsTopic(title) {
+            const t = (title || '').toLowerCase();
+            if (t.includes('selic') || t.includes('copom') || t.includes('juros') || t.includes('ipca') || t.includes('inflação') || t.includes('bc') || t.includes('banco central')) {
+                return {
+                    topic: 'Juros & Política Monetária',
+                    takeaway: 'Impacto direto na rentabilidade de títulos pós-fixados, prefixados e atrelados à inflação.'
+                };
+            }
+            if (t.includes('dólar') || t.includes('câmbio') || t.includes('fed') || t.includes('eua') || t.includes('trump') || t.includes('china') || t.includes('euro')) {
+                return {
+                    topic: 'Câmbio & Cenário Global',
+                    takeaway: 'Movimentos externos influenciam a cotação do dólar e estratégias de diversificação internacional.'
+                };
+            }
+            if (t.includes('ibovespa') || t.includes('bolsa') || t.includes('ações') || t.includes('petrobras') || t.includes('vale') || t.includes('lucro') || t.includes('dividendo')) {
+                return {
+                    topic: 'Bolsa & Empresas',
+                    takeaway: 'Acompanhe os setores e companhias que ditam o ritmo do mercado acionário.'
+                };
+            }
+            return {
+                topic: 'Radar de Mercado',
+                takeaway: 'Fato relevante acompanhado pelas principais mesas e veículos financeiros do país.'
+            };
         }
 
         function renderNewsSlide(item) {
             if (!item) return;
             const titleEl = document.getElementById('news-title');
             const sourceEl = document.getElementById('news-source');
+            const topicEl = document.getElementById('news-topic-badge');
+            const takeawayEl = document.getElementById('news-takeaway');
             const img = document.getElementById('news-img');
 
+            const meta = classifyNewsTopic(item.title);
             titleEl.classList.remove("news-wait-text");
             sourceEl.innerText = "FONTE: " + item.sourceName;
+            if (topicEl) topicEl.innerText = meta.topic;
             titleEl.innerText = item.title;
+            if (takeawayEl) takeawayEl.innerText = meta.takeaway;
 
             if (item.thumbnail && !item.thumbnail.includes('transparent')) {
                 img.src = item.thumbnail;
@@ -1021,7 +1353,6 @@
                 return parsed;
             } catch (e) {
                 clearTimeout(timeoutId);
-                console.warn("Feed lento ou indisponível, passando para o próximo: " + f.n);
                 return [];
             }
         }
@@ -1086,6 +1417,7 @@
         }
         
         function hasContent(blockId) {
+            if (blockId === 'block-pulse') return true;
             if (blockId === 'block-news') return newsList.length > 0;
             if (blockId === 'block-opps') {
                 const opps = document.getElementById('opps-container');
@@ -1097,6 +1429,12 @@
                 return agenda && agenda.textContent.trim().length > 0;
             }
             return true;
+        }
+
+        function getBlockDuration(blockId) {
+            if (blockId === 'block-news') return 45000;
+            if (blockId === 'block-pulse') return 18000;
+            return 24000;
         }
 
         function cycle() {
@@ -1122,9 +1460,10 @@
                         attempts++;
                     } while (!hasContent(blocks[bIdx]) && attempts < blocks.length);
                     
-                    const nxt = document.getElementById(blocks[bIdx]);
+                    const nextId = blocks[bIdx];
+                    const nxt = document.getElementById(nextId);
                     
-                    if(blocks[bIdx] === 'block-publi') {
+                    if(nextId === 'block-publi') {
                         const imgPubli = document.getElementById('publi-img');
                         const vidPubli = document.getElementById('publi-vid');
                         
@@ -1148,16 +1487,19 @@
                         }
                     }
 
-                    if (blocks[bIdx] === 'block-news' && newsList.length > 0) {
+                    if (nextId === 'block-news' && newsList.length > 0) {
                         renderNewsSlide(newsList[newsIdx]);
                         newsIdx = (newsIdx + 1) % newsList.length;
                     }
+
+                    applyContextualSidebar(nextId);
                     
                     nxt.style.display = 'flex';
                     nxt.scrollTop = 0;
                     setTimeout(() => nxt.style.opacity = 1, 50);
                     
-                    const nextTime = blocks[bIdx] === 'block-news' ? 45000 : 25000;
+                    const nextTime = getBlockDuration(nextId);
+                    startSceneProgress(nextTime);
                     cycleTimeout = setTimeout(cycle, nextTime);
                 }, 800);
             } catch(e) { 
@@ -1170,6 +1512,7 @@
             if (isPaused) {
                 isPaused = false; pauseIndicator.style.display = 'none';
                 clearTimeout(pauseTimeout); clearTimeout(cycleTimeout);
+                startSceneProgress(5000);
                 cycleTimeout = setTimeout(cycle, 5000);
             } else {
                 isPaused = true; clearTimeout(cycleTimeout); clearTimeout(pauseTimeout);
@@ -1191,7 +1534,7 @@
 
                 document.addEventListener('fullscreenchange', updateFullscreenButton);
                 document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
-                window.addEventListener('resize', applyResponsiveQrText);
+                window.addEventListener('resize', () => applyContextualSidebar(blocks[bIdx]));
                 
                 requestWakeLock();
                 document.addEventListener('click', function() { if (!wakeLock) requestWakeLock(); }, { once: true });
@@ -1232,7 +1575,9 @@
                     }
                 }, 11000);
 
-                cycleTimeout = setTimeout(cycle, 45000);
+                const initialDuration = getBlockDuration(blocks[bIdx]);
+                startSceneProgress(initialDuration);
+                cycleTimeout = setTimeout(cycle, initialDuration);
 
             } catch (error) {
                 console.error("Erro no InitApp:", error);
