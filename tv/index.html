@@ -722,7 +722,7 @@
                 </div>
                 <div class="qr-text" id="qr-sidebar-text">QUER ANALISAR SUA<br>CARTEIRA HOJE?</div>
             </div>
-            <div class="version-tag">v: 4.4 (Atomic Scene Switch + Media Guard)</div>
+            <div class="version-tag">v: 4.5 (Telemetry Guard + CSS Fix)</div>
         </div>
     </div>
 
@@ -974,13 +974,27 @@
             try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (err) {}
         }
 
+        async function registrarAcessoFallback(supabaseClient, tenantParam) {
+            try {
+                if (window.__boonusTrackerLoaded) return;
+                const tipoDispositivo = window.innerWidth <= 680 ? 'Mobile' : (window.innerWidth <= 1024 ? 'Tablet' : 'TV');
+                await supabaseClient.from('corp_logs_acesso').insert([{
+                    projeto_id: 'tv',
+                    dispositivo: tipoDispositivo,
+                    pagina: window.location.pathname || '/tv',
+                    observacao: `Cliente: ${tenantParam}`
+                }]);
+            } catch (e) {}
+        }
+
         async function loadTenantConfig() {
             const urlParams = new URLSearchParams(window.location.search);
             const tenantParam = urlParams.get('cliente') ? urlParams.get('cliente').toLowerCase() : 'generic';
+            let supabaseClient = null;
             
             try {
                 if (typeof window.supabase === 'undefined') throw new Error("Supabase não carregado a tempo.");
-                const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
                 
                 const fetchPromise = supabaseClient.from('tv_escritorios').select('*').eq('slug', tenantParam).single();
                 const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout Supabase')), 4000));
@@ -1023,6 +1037,10 @@
                     const tipoDispositivo = window.innerWidth <= 680 ? 'Mobile' : (window.innerWidth <= 1024 ? 'Tablet' : 'TV');
                     fetch(TENANT_CONFIG.urlContador, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dispositivo: tipoDispositivo, regiao: "Acesso TV" }) }).catch(() => {}); 
                 } catch(e) {}
+            }
+
+            if (supabaseClient) {
+                setTimeout(() => registrarAcessoFallback(supabaseClient, tenantParam), 2500);
             }
         }
 
@@ -1684,6 +1702,6 @@
         }
 
     </script>
-    <script src="https://boonus.app.br/boonus-tracker.js" defer></script>
+    <script src="https://boonus.app.br/boonus-tracker.js" defer onload="window.__boonusTrackerLoaded = true;"></script>
 </body>
 </html>
