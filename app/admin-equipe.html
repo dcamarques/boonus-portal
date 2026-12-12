@@ -115,16 +115,31 @@
             padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem;
         }
         .btn-edit:hover { border-color: var(--neon-color); color: var(--neon-color); }
+        .btn-tv-link {
+            background: rgba(0, 255, 136, 0.1); color: var(--neon-color); border: 1px solid rgba(0, 255, 136, 0.35);
+            padding: 5px 9px; border-radius: 6px; cursor: pointer; font-size: 0.74rem; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+        }
+        .btn-tv-link:hover { background: rgba(0, 255, 136, 0.2); }
         .btn-danger-sm {
             background: #2a1111; color: #ff6666; border: 1px solid #552222;
             padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 0.8rem;
         }
         .btn-danger-sm:hover { border-color: #ff4444; color: #fff; }
 
-        .escritorio-chip {
-            display: inline-flex; align-items: center; gap: 8px;
-            background: #111; border: 1px solid #333; padding: 8px 12px;
-            border-radius: 8px; margin: 0 8px 8px 0; font-size: 0.85rem;
+        .escritorio-card-item {
+            display: flex; flex-direction: column; gap: 8px;
+            background: #111; border: 1px solid #333; padding: 12px 14px;
+            border-radius: 10px; margin-bottom: 10px; font-size: 0.85rem;
+        }
+        .escritorio-card-topo {
+            display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+        }
+        .escritorio-tv-bar {
+            display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+            background: #090c0b; border: 1px solid #1f2e27; border-radius: 7px; padding: 7px 10px;
+        }
+        .escritorio-tv-url {
+            font-size: 0.75rem; color: #9ca3af; word-break: break-all; font-family: monospace;
         }
         .escritorio-readonly-box {
             background: #111;
@@ -194,7 +209,7 @@
             </div>
 
             <div class="section-box" style="margin-bottom: 0;">
-                <h2 class="section-title" id="titulo-escritorios">2. Meus Escritórios</h2>
+                <h2 class="section-title" id="titulo-escritorios">2. Meus Escritórios &amp; TV</h2>
                 <div id="lista-escritorios" style="margin-bottom: 14px;"></div>
 
                 <div id="form-novo-escritorio">
@@ -206,7 +221,15 @@
                         <label>Identificador / CNPJ / Código (Opcional)</label>
                         <input type="text" id="novo-escritorio-doc" placeholder="Ex: 00.000.000/0001-00">
                     </div>
-                    <button class="btn-secondary" style="width: 100%;" onclick="criarNovoEscritorio()">+ Adicionar Escritório</button>
+                    <div class="input-group">
+                        <label>URL da Logo na TV (Opcional)</label>
+                        <input type="url" id="novo-escritorio-logo" placeholder="https://.../logo-escritorio.png">
+                    </div>
+                    <div class="input-group">
+                        <label>Link / Contato do QR Code na TV (Opcional)</label>
+                        <input type="text" id="novo-escritorio-qr" placeholder="https://wa.me/5521... ou mailto:contato@...">
+                    </div>
+                    <button class="btn-secondary" style="width: 100%;" onclick="criarNovoEscritorio()">+ Adicionar Escritório &amp; Ativar TV</button>
                 </div>
             </div>
         </div>
@@ -297,6 +320,7 @@
         let sessionEmail = null;
         let meuPerfil = null;
         let escritoriosCache = [];
+        let tvConfigsMap = {};
         let equipeCache = [];
         let convitesCache = [];
 
@@ -327,6 +351,74 @@
                 .replace(/[\u0300-\u036f]/g, "")
                 .replace(/[^a-z0-9]+/g, '-')
                 .replace(/(^-|-$)/g, '');
+        }
+
+        function obterUrlTvEscritorio(slug) {
+            const slugLimpo = (slug || 'generic').trim().toLowerCase();
+            return `https://boonus.app.br/tv?cliente=${encodeURIComponent(slugLimpo)}`;
+        }
+
+        async function copiarLinkTv(url) {
+            try {
+                await navigator.clipboard.writeText(url);
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Link da TV copiado!',
+                    text: url,
+                    timer: 1600,
+                    showConfirmButton: false,
+                    background: '#111',
+                    color: '#fff'
+                });
+            } catch (e) {
+                Swal.fire({
+                    title: 'Link da TV do Escritório',
+                    input: 'text',
+                    inputValue: url,
+                    showCloseButton: true,
+                    background: '#111',
+                    color: '#fff',
+                    confirmButtonColor: '#00ff88'
+                });
+            }
+        }
+
+        async function sincronizarTvComEscritorio(esc, opcoes = {}) {
+            if (!esc || !esc.nome) return null;
+            const slugFinal = (esc.slug && esc.slug.trim()) ? esc.slug.trim().toLowerCase() : gerarSlug(esc.nome);
+            const existente = tvConfigsMap[slugFinal] || {};
+
+            const logoSrc = opcoes.logo_src !== undefined
+                ? (opcoes.logo_src || './LOGO1.png')
+                : (existente.logo_src || './LOGO1.png');
+
+            const qrData = opcoes.qr_data !== undefined
+                ? (opcoes.qr_data || 'mailto:contato@boonus.app.br')
+                : (existente.qr_data || 'mailto:contato@boonus.app.br');
+
+            const neonColor = opcoes.neon_color !== undefined
+                ? (opcoes.neon_color || '#00ff88')
+                : (existente.neon_color || '#00ff88');
+
+            const payload = {
+                slug: slugFinal,
+                nome: esc.nome,
+                logo_src: logoSrc,
+                qr_data: qrData,
+                neon_color: neonColor
+            };
+
+            const { data, error } = await supabaseClient
+                .from('tv_escritorios')
+                .upsert([payload], { onConflict: 'slug' })
+                .select();
+
+            if (!error && data && data[0]) {
+                tvConfigsMap[slugFinal] = data[0];
+            } else {
+                tvConfigsMap[slugFinal] = payload;
+            }
+            return obterUrlTvEscritorio(slugFinal);
         }
 
         setTimeout(esconderLoader, 3500);
@@ -377,7 +469,7 @@
                 document.getElementById('header-title').textContent = 'Gestão de Equipe & Escritórios';
                 document.getElementById('header-subtitle').textContent = Number(meuPerfil && meuPerfil.nivel_acesso) === 0 ? 'Nível 0 - Executivo' : 'Nível 1 - Master';
                 document.getElementById('titulo-meu-perfil').textContent = '1. Meu Perfil (Master)';
-                document.getElementById('titulo-escritorios').textContent = '2. Meus Escritórios';
+                document.getElementById('titulo-escritorios').textContent = '2. Meus Escritórios & TV';
                 document.getElementById('form-novo-escritorio').style.display = 'block';
                 document.getElementById('filtro-escritorio').style.display = 'inline-block';
             }
@@ -520,6 +612,7 @@
 
             if (ids.size === 0) {
                 escritoriosCache = [];
+                tvConfigsMap = {};
                 renderizarEscritorios();
                 return;
             }
@@ -530,7 +623,28 @@
                 .in('id', Array.from(ids))
                 .order('nome', { ascending: true });
 
-            escritoriosCache = escritorios || [];
+            escritoriosCache = (escritorios || []).map(e => ({
+                ...e,
+                slug: (e.slug && e.slug.trim()) ? e.slug.trim().toLowerCase() : gerarSlug(e.nome)
+            }));
+
+            const slugs = Array.from(new Set(escritoriosCache.map(e => e.slug).filter(Boolean)));
+            tvConfigsMap = {};
+            if (slugs.length > 0) {
+                const { data: tvs } = await supabaseClient
+                    .from('tv_escritorios')
+                    .select('*')
+                    .in('slug', slugs);
+                (tvs || []).forEach(t => { tvConfigsMap[t.slug] = t; });
+            }
+
+            // Garante sincronização automática para escritórios que ainda não tinham registro na tv_escritorios
+            for (const esc of escritoriosCache) {
+                if (!tvConfigsMap[esc.slug]) {
+                    await sincronizarTvComEscritorio(esc);
+                }
+            }
+
             renderizarEscritorios();
         }
 
@@ -549,6 +663,7 @@
 
             if (ehResponsavelNivel2()) {
                 escritoriosCache.forEach(esc => {
+                    const urlTv = obterUrlTvEscritorio(esc.slug);
                     listaDiv.innerHTML += `
                         <div class="escritorio-readonly-box">
                             <div class="escritorio-readonly-row">
@@ -565,6 +680,13 @@
                                     ${esc.ativo === false ? 'Inativo' : 'Ativo'}
                                 </span>
                             </div>
+                            <div class="escritorio-tv-bar" style="margin-top:8px;">
+                                <span class="escritorio-tv-url">${urlTv}</span>
+                                <div style="display:flex; gap:6px;">
+                                    <button type="button" class="btn-tv-link" onclick="copiarLinkTv('${urlTv}')">Copiar Link TV</button>
+                                    <a href="${urlTv}" target="_blank" rel="noopener" class="btn-tv-link">Abrir TV</a>
+                                </div>
+                            </div>
                         </div>
                     `;
                 });
@@ -572,11 +694,27 @@
             }
 
             escritoriosCache.forEach(esc => {
+                const urlTv = obterUrlTvEscritorio(esc.slug);
+                const tvCfg = tvConfigsMap[esc.slug] || {};
+                const temLogoCustom = tvCfg.logo_src && tvCfg.logo_src !== './LOGO1.png';
+
                 listaDiv.innerHTML += `
-                    <div class="escritorio-chip">
-                        <strong>${esc.nome}</strong>
-                        <span style="color:#888; font-size:0.75rem;">${esc.ativo === false ? '(Inativo)' : '(Ativo)'}</span>
-                        <button class="btn-edit" style="padding:3px 7px; font-size:0.72rem;" onclick="editarEscritorio('${esc.id}')">Editar</button>
+                    <div class="escritorio-card-item">
+                        <div class="escritorio-card-topo">
+                            <div>
+                                <strong style="color:#fff;">${esc.nome}</strong>
+                                <span style="color:#888; font-size:0.75rem; margin-left:6px;">${esc.ativo === false ? '(Inativo)' : '(Ativo)'}</span>
+                                <span style="color:${temLogoCustom ? '#00ff88' : '#888'}; font-size:0.72rem; margin-left:8px;">${temLogoCustom ? '• Logo TV personalizada' : '• Logo TV padrão'}</span>
+                            </div>
+                            <button class="btn-edit" style="padding:4px 9px; font-size:0.74rem;" onclick="editarEscritorio('${esc.id}')">⚙️ Editar / TV</button>
+                        </div>
+                        <div class="escritorio-tv-bar">
+                            <span class="escritorio-tv-url">${urlTv}</span>
+                            <div style="display:flex; gap:6px;">
+                                <button type="button" class="btn-tv-link" onclick="copiarLinkTv('${urlTv}')">Copiar Link TV</button>
+                                <a href="${urlTv}" target="_blank" rel="noopener" class="btn-tv-link">📺 Abrir TV</a>
+                            </div>
+                        </div>
                     </div>
                 `;
                 filtroEsc.innerHTML += `<option value="${esc.id}">${esc.nome}</option>`;
@@ -592,6 +730,8 @@
 
             const nome = document.getElementById('novo-escritorio-nome').value.trim();
             const doc = document.getElementById('novo-escritorio-doc').value.trim();
+            const logoUrl = document.getElementById('novo-escritorio-logo').value.trim();
+            const qrData = document.getElementById('novo-escritorio-qr').value.trim();
 
             if (!nome) {
                 Swal.fire('Atenção', 'Informe o nome do novo escritório.', 'warning');
@@ -600,11 +740,16 @@
 
             mostrarLoader();
             try {
+                let slugBase = gerarSlug(nome) || `escritorio-${Date.now().toString().slice(-4)}`;
+                if (escritoriosCache.some(e => e.slug === slugBase) || tvConfigsMap[slugBase]) {
+                    slugBase = `${slugBase}-${Date.now().toString().slice(-3)}`;
+                }
+
                 const { data: novoEsc, error } = await supabaseClient
                     .from('ES_escritorios')
                     .insert([{
                         nome: nome,
-                        slug: gerarSlug(nome),
+                        slug: slugBase,
                         documento: doc || null,
                         dono_id: userAuthId,
                         ativo: true
@@ -622,6 +767,11 @@
                     .from('ES_master_escritorios')
                     .insert([{ master_auth_id: userAuthId, escritorio_id: escCriado.id }]);
 
+                const urlTvGerada = await sincronizarTvComEscritorio(escCriado, {
+                    logo_src: logoUrl || './LOGO1.png',
+                    qr_data: qrData || 'mailto:contato@boonus.app.br'
+                });
+
                 if (!meuPerfil || !meuPerfil.escritorio_id) {
                     await supabaseClient
                         .from('ES_usuarios_perfis')
@@ -632,10 +782,21 @@
 
                 document.getElementById('novo-escritorio-nome').value = '';
                 document.getElementById('novo-escritorio-doc').value = '';
+                document.getElementById('novo-escritorio-logo').value = '';
+                document.getElementById('novo-escritorio-qr').value = '';
                 await carregarEscritorios();
                 await carregarEquipe();
                 await carregarConvites();
-                Swal.fire('Sucesso!', `Escritório "${nome}" criado e vinculado ao seu painel.`, 'success');
+
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Escritório & TV ativados!',
+                    html: `Escritório <strong>${nome}</strong> criado.<br><br><span style="font-size:0.82rem; color:#aaa;">Link da TV para clientes e visitantes:</span><br><code style="color:#00ff88; font-size:0.84rem;">${urlTvGerada}</code>`,
+                    showCloseButton: true,
+                    background: '#111',
+                    color: '#fff',
+                    confirmButtonColor: '#00ff88'
+                });
             } finally {
                 esconderLoader();
             }
@@ -646,9 +807,11 @@
 
             const esc = escritoriosCache.find(e => e.id === id);
             if (!esc) return;
+            const tvCfg = tvConfigsMap[esc.slug] || {};
+            const urlTv = obterUrlTvEscritorio(esc.slug);
 
             const { value: formValues } = await Swal.fire({
-                title: 'Editar Escritório',
+                title: 'Editar Escritório & TV',
                 showCloseButton: true,
                 html: `
                     <div style="text-align:left; margin-bottom:10px;">
@@ -659,12 +822,28 @@
                         <label style="font-size:0.8rem; color:#aaa;">Identificador / CNPJ</label>
                         <input id="swal-esc-doc" class="swal2-input" value="${esc.documento || ''}" style="width:85%;">
                     </div>
-                    <div style="text-align:left;">
+                    <div style="text-align:left; margin-bottom:10px;">
+                        <label style="font-size:0.8rem; color:#aaa;">URL da Logo na TV</label>
+                        <input id="swal-esc-logo" class="swal2-input" value="${tvCfg.logo_src && tvCfg.logo_src !== './LOGO1.png' ? tvCfg.logo_src : ''}" placeholder="https://.../logo.png (vazio = padrão Boonus)" style="width:85%;">
+                    </div>
+                    <div style="text-align:left; margin-bottom:10px;">
+                        <label style="font-size:0.8rem; color:#aaa;">Link / Contato do QR Code na TV</label>
+                        <input id="swal-esc-qr" class="swal2-input" value="${tvCfg.qr_data || 'mailto:contato@boonus.app.br'}" style="width:85%;">
+                    </div>
+                    <div style="text-align:left; margin-bottom:10px;">
+                        <label style="font-size:0.8rem; color:#aaa;">Cor Destaque na TV</label>
+                        <input id="swal-esc-cor" type="color" value="${tvCfg.neon_color || '#00ff88'}" style="width:85%; height:38px; background:#0a0a0a; border:1px solid #333; border-radius:6px; cursor:pointer;">
+                    </div>
+                    <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">Status</label>
                         <select id="swal-esc-ativo" class="swal2-input" style="width:85%;">
                             <option value="true" ${esc.ativo !== false ? 'selected' : ''}>Ativo</option>
                             <option value="false" ${esc.ativo === false ? 'selected' : ''}>Inativo</option>
                         </select>
+                    </div>
+                    <div style="text-align:left; margin-top:12px; padding:10px; background:#0a0a0a; border:1px solid #222; border-radius:8px;">
+                        <div style="font-size:0.72rem; color:#888; text-transform:uppercase; margin-bottom:4px;">Link da TV deste Escritório</div>
+                        <div style="font-size:0.78rem; color:#00ff88; word-break:break-all;">${urlTv}</div>
                     </div>
                 `,
                 background: '#111', color: '#fff', confirmButtonColor: '#00ff88',
@@ -677,7 +856,10 @@
                     return {
                         nome: nome,
                         documento: document.getElementById('swal-esc-doc').value.trim() || null,
-                        ativo: document.getElementById('swal-esc-ativo').value === 'true'
+                        ativo: document.getElementById('swal-esc-ativo').value === 'true',
+                        logo_src: document.getElementById('swal-esc-logo').value.trim() || './LOGO1.png',
+                        qr_data: document.getElementById('swal-esc-qr').value.trim() || 'mailto:contato@boonus.app.br',
+                        neon_color: document.getElementById('swal-esc-cor').value || '#00ff88'
                     };
                 }
             });
@@ -686,7 +868,11 @@
 
             const { error } = await supabaseClient
                 .from('ES_escritorios')
-                .update(formValues)
+                .update({
+                    nome: formValues.nome,
+                    documento: formValues.documento,
+                    ativo: formValues.ativo
+                })
                 .eq('id', id);
 
             if (error) {
@@ -694,9 +880,15 @@
                 return;
             }
 
+            await sincronizarTvComEscritorio({ ...esc, nome: formValues.nome }, {
+                logo_src: formValues.logo_src,
+                qr_data: formValues.qr_data,
+                neon_color: formValues.neon_color
+            });
+
             await carregarEscritorios();
             renderizarTudo();
-            Swal.fire('Atualizado!', 'Dados do escritório salvos.', 'success');
+            Swal.fire('Atualizado!', 'Dados do escritório e configurações da TV salvos.', 'success');
         }
 
         async function carregarEquipe() {
@@ -1007,11 +1199,11 @@
                 html: `
                     <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">Nome Completo</label>
-                        <input id="swal-u-nome" class="swal2-input" placeholder="Ex: Carlos Gerente Teste" style="width:85%;">
+                        <input id="swal-u-nome" class="swal2-input" placeholder="digite aqui o nome do membro" style="width:85%;">
                     </div>
                     <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">E-mail</label>
-                        <input id="swal-u-email" type="email" class="swal2-input" placeholder="gerente.teste@escritorio.com" style="width:85%;">
+                        <input id="swal-u-email" type="email" class="swal2-input" placeholder="membro@escritorio.com" style="width:85%;">
                     </div>
                     <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">Telefone</label>
