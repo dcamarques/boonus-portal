@@ -104,7 +104,7 @@
             height: 100%;
             display: none;
             opacity: 0;
-            transition: opacity 0.65s ease;
+            transition: opacity 0.45s ease;
             flex-direction: column;
             justify-content: center;
             align-items: center;
@@ -591,7 +591,7 @@
 
             <!-- CENA 4: MÍDIA / PUBLICIDADE -->
             <div id="block-publi" class="display-block">
-                <img id="publi-img" src="" style="width:100%; height:100%; object-fit: contain; display:none;" onerror="this.style.display='none'">
+                <img id="publi-img" src="" style="width:100%; height:100%; object-fit: contain; display:none;">
                 <video id="publi-vid" style="width:100%; height:100%; object-fit: contain; display:none;" autoplay loop muted playsinline></video>
             </div>
 
@@ -722,7 +722,7 @@
                 </div>
                 <div class="qr-text" id="qr-sidebar-text">QUER ANALISAR SUA<br>CARTEIRA HOJE?</div>
             </div>
-            <div class="version-tag">v: 4.3 (World Clocks Fallback Fix)</div>
+            <div class="version-tag">v: 4.4 (Atomic Scene Switch + Media Guard)</div>
         </div>
     </div>
 
@@ -994,7 +994,9 @@
                         TENANT_CONFIG.logoSrc = response.data.logo_src;
                     }
                     TENANT_CONFIG.qrData = response.data.qr_data || TENANT_CONFIG.qrData;
-                    TENANT_CONFIG.publiImages = response.data.publi_images || [];
+                    TENANT_CONFIG.publiImages = Array.isArray(response.data.publi_images)
+                        ? response.data.publi_images.filter(item => typeof item === 'string' && item.trim() !== '')
+                        : [];
                     TENANT_CONFIG.urlOpps = response.data.url_opps || TENANT_CONFIG.urlOpps;
                     TENANT_CONFIG.urlRadar = response.data.url_radar || TENANT_CONFIG.urlRadar;
                     TENANT_CONFIG.urlMacro = response.data.url_macro || TENANT_CONFIG.urlMacro;
@@ -1466,127 +1468,134 @@
         
         function hasContent(blockId) {
             if (blockId === 'block-pulse') return true;
+            if (blockId === 'block-macro') return true;
+            if (blockId === 'block-coins') return true;
             if (blockId === 'block-news') return newsList.length > 0;
             if (blockId === 'block-opps') {
                 const opps = document.getElementById('opps-container');
                 return opps && opps.querySelector('.dynamic-card') !== null;
             }
-            if (blockId === 'block-publi') return Array.isArray(TENANT_CONFIG.publiImages) && TENANT_CONFIG.publiImages.length > 0;
+            if (blockId === 'block-publi') {
+                return Array.isArray(TENANT_CONFIG.publiImages) && TENANT_CONFIG.publiImages.length > 0;
+            }
             if (blockId === 'block-agenda') {
                 const agenda = document.getElementById('agenda-container');
                 return agenda && agenda.querySelector('.dynamic-card') !== null;
             }
-            return true;
+            return false;
         }
 
         function getBlockDuration(blockId) {
-            if (!hasContent(blockId)) return 2500;
             if (blockId === 'block-news') return 45000;
             if (blockId === 'block-pulse') return 18000;
             return 24000;
         }
 
-        function hideAllOtherBlocks(exceptId) {
-            blocks.forEach(id => {
-                if (id !== exceptId) {
-                    const el = document.getElementById(id);
-                    if (el) {
-                        el.style.opacity = 0;
-                        el.style.display = 'none';
+        function activateScene(targetId) {
+            const safeId = hasContent(targetId) ? targetId : 'block-pulse';
+            const targetIdx = blocks.indexOf(safeId);
+            if (targetIdx !== -1) bIdx = targetIdx;
+
+            if (safeId === 'block-pulse') {
+                updatePulseCard();
+            }
+
+            if (safeId === 'block-publi') {
+                const imgPubli = document.getElementById('publi-img');
+                const vidPubli = document.getElementById('publi-vid');
+                const currentMedia = TENANT_CONFIG.publiImages[pIdx];
+                if (!currentMedia) {
+                    advanceImmediately();
+                    return;
+                }
+                pIdx = (pIdx + 1) % TENANT_CONFIG.publiImages.length;
+
+                if (currentMedia.toLowerCase().endsWith('.mp4')) {
+                    imgPubli.style.display = 'none';
+                    vidPubli.style.display = 'block';
+                    vidPubli.src = currentMedia;
+                    vidPubli.load();
+                    const playPromise = vidPubli.play();
+                    if (playPromise !== undefined) {
+                        playPromise.catch(() => advanceImmediately());
                     }
+                } else {
+                    vidPubli.pause();
+                    vidPubli.removeAttribute('src');
+                    vidPubli.style.display = 'none';
+                    imgPubli.style.display = 'block';
+                    imgPubli.src = currentMedia + (currentMedia.includes('?') ? '&' : '?') + 'v=' + Date.now();
+                }
+            } else {
+                const vid = document.getElementById('publi-vid');
+                if (vid && vid.src) {
+                    vid.pause();
+                    vid.removeAttribute('src');
+                    vid.load();
+                }
+            }
+
+            if (safeId === 'block-news' && newsList.length > 0) {
+                renderNewsSlide(newsList[newsIdx]);
+                newsIdx = (newsIdx + 1) % newsList.length;
+            }
+
+            blocks.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (id === safeId) {
+                    el.style.display = 'flex';
+                    el.scrollTop = 0;
+                    requestAnimationFrame(() => {
+                        el.style.opacity = 1;
+                    });
+                } else {
+                    el.style.opacity = 0;
+                    el.style.display = 'none';
                 }
             });
+
+            applyContextualSidebar(safeId);
+
+            const duration = getBlockDuration(safeId);
+            startSceneProgress(duration);
+            clearTimeout(cycleTimeout);
+            cycleTimeout = setTimeout(cycle, duration);
+        }
+
+        function advanceImmediately() {
+            clearTimeout(cycleTimeout);
+            let nextIdx = bIdx;
+            for (let i = 1; i <= blocks.length; i++) {
+                const candidate = (bIdx + i) % blocks.length;
+                if (blocks[candidate] !== 'block-publi' && hasContent(blocks[candidate])) {
+                    nextIdx = candidate;
+                    break;
+                }
+            }
+            activateScene(blocks[nextIdx]);
         }
 
         function cycle() {
+            clearTimeout(cycleTimeout);
             try {
-                const currentId = blocks[bIdx];
-                const cur = document.getElementById(currentId);
-                if (cur) cur.style.opacity = 0;
-                
-                setTimeout(() => {
-                    if (cur) cur.style.display = 'none';
-                    if (currentId === 'block-publi') {
-                        const vid = document.getElementById('publi-vid');
-                        if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); }
-                    }
-                    
-                    if (bIdx === blocks.length - 1 && shouldRefresh) {
-                        window.location.reload();
-                        return;
-                    }
+                if (bIdx === blocks.length - 1 && shouldRefresh) {
+                    window.location.reload();
+                    return;
+                }
 
-                    let attempts = 0;
-                    do {
-                        bIdx = (bIdx + 1) % blocks.length;
-                        attempts++;
-                    } while (!hasContent(blocks[bIdx]) && attempts < blocks.length);
-                    
-                    const nextId = blocks[bIdx];
-                    if (!hasContent(nextId)) {
-                        bIdx = 0;
-                        const fallbackId = blocks[bIdx];
-                        hideAllOtherBlocks(fallbackId);
-                        const fbEl = document.getElementById(fallbackId);
-                        updatePulseCard();
-                        applyContextualSidebar(fallbackId);
-                        if (fbEl) {
-                            fbEl.style.display = 'flex';
-                            setTimeout(() => fbEl.style.opacity = 1, 30);
-                        }
-                        const fbTime = getBlockDuration(fallbackId);
-                        startSceneProgress(fbTime);
-                        cycleTimeout = setTimeout(cycle, fbTime);
-                        return;
+                let nextIdx = 0;
+                for (let i = 1; i <= blocks.length; i++) {
+                    const candidate = (bIdx + i) % blocks.length;
+                    if (hasContent(blocks[candidate])) {
+                        nextIdx = candidate;
+                        break;
                     }
+                }
 
-                    const nxt = document.getElementById(nextId);
-
-                    if (nextId === 'block-pulse') {
-                        updatePulseCard();
-                    }
-                    
-                    if (nextId === 'block-publi') {
-                        const imgPubli = document.getElementById('publi-img');
-                        const vidPubli = document.getElementById('publi-vid');
-                        const currentMedia = TENANT_CONFIG.publiImages[pIdx];
-                        if (currentMedia) {
-                            if (currentMedia.toLowerCase().endsWith('.mp4')) {
-                                imgPubli.style.display = 'none';
-                                vidPubli.style.display = 'block';
-                                vidPubli.src = currentMedia;
-                                vidPubli.load(); 
-                                const playPromise = vidPubli.play();
-                                if (playPromise !== undefined) playPromise.catch(() => {});
-                            } else {
-                                vidPubli.style.display = 'none';
-                                imgPubli.style.display = 'block';
-                                imgPubli.src = currentMedia + '?v=' + Date.now(); 
-                            }
-                            pIdx = (pIdx + 1) % TENANT_CONFIG.publiImages.length;
-                        }
-                    }
-
-                    if (nextId === 'block-news' && newsList.length > 0) {
-                        renderNewsSlide(newsList[newsIdx]);
-                        newsIdx = (newsIdx + 1) % newsList.length;
-                    }
-
-                    hideAllOtherBlocks(nextId);
-                    applyContextualSidebar(nextId);
-                    
-                    if (nxt) {
-                        nxt.style.display = 'flex';
-                        nxt.scrollTop = 0;
-                        setTimeout(() => nxt.style.opacity = 1, 40);
-                    }
-                    
-                    const nextTime = getBlockDuration(nextId);
-                    startSceneProgress(nextTime);
-                    cycleTimeout = setTimeout(cycle, nextTime);
-                }, 400);
-            } catch(e) { 
-                cycleTimeout = setTimeout(cycle, 2500); 
+                activateScene(blocks[nextIdx]);
+            } catch (e) {
+                activateScene('block-pulse');
             }
         }
 
@@ -1611,8 +1620,11 @@
                         toggleRotation(e);
                     }
                 });
-                document.getElementById('publi-vid').addEventListener('error', function(e) {
-                    clearTimeout(cycleTimeout); cycle(); 
+                document.getElementById('publi-vid').addEventListener('error', function() {
+                    if (blocks[bIdx] === 'block-publi') advanceImmediately();
+                });
+                document.getElementById('publi-img').addEventListener('error', function() {
+                    if (blocks[bIdx] === 'block-publi') advanceImmediately();
                 });
 
                 document.addEventListener('fullscreenchange', updateFullscreenButton);
@@ -1652,15 +1664,13 @@
                 setInterval(fetchNews, 1200000);          
 
                 setInterval(() => {
-                    if (!isPaused && newsList.length > 0 && document.getElementById('block-news').style.display !== 'none') {
+                    if (!isPaused && newsList.length > 0 && blocks[bIdx] === 'block-news') {
                         renderNewsSlide(newsList[newsIdx]);
                         newsIdx = (newsIdx + 1) % newsList.length;
                     }
                 }, 14000);
 
-                const initialDuration = getBlockDuration(blocks[bIdx]);
-                startSceneProgress(initialDuration);
-                cycleTimeout = setTimeout(cycle, initialDuration);
+                activateScene('block-pulse');
 
             } catch (error) {
                 console.error("Erro no InitApp:", error);
