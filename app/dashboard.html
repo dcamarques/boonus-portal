@@ -164,6 +164,12 @@
             cursor: pointer; text-transform: uppercase;
         }
         .btn-primary:hover { opacity: 0.9; }
+        .btn-tv-action {
+            padding: 10px 14px; background: #141d19; color: var(--neon-color);
+            border: 1px solid rgba(0, 255, 136, 0.4); border-radius: 8px; font-weight: 700; font-size: 0.82rem;
+            cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+        }
+        .btn-tv-action:hover { background: rgba(0, 255, 136, 0.14); }
         .btn-del-row {
             background: #2a1111; color: #ff6666; border: 1px solid #552222;
             padding: 5px 9px; border-radius: 6px; cursor: pointer; font-size: 0.78rem;
@@ -432,13 +438,16 @@
 
             <div class="filter-group" id="grupo-visao" style="display: none;">
                 <label for="filtro-hierarquia">Visão de Performance</label>
-                <select id="filtro-hierarquia" onchange="carregarDadosDashboard()">
+                <select id="filtro-hierarquia" onchange="atualizarAtalhoTv(); carregarDadosDashboard();">
                     <option value="minha">Minha Produção</option>
                     <option value="todos_escritorios">Todos os Meus Escritórios (Consolidado)</option>
                 </select>
             </div>
 
-            <div>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <a id="btn-abrir-tv-escritorio" href="https://boonus.app.br/tv" target="_blank" rel="noopener" class="btn-tv-action" style="display: none;" title="Abrir terminal TV configurado para este escritório">
+                    📺 TV do Escritório
+                </a>
                 <button class="btn-primary" onclick="exigirEscritorioOuConvite(abrirModalNovoLancamento)">+ Novo Lançamento</button>
             </div>
         </div>
@@ -551,6 +560,7 @@
         let membrosEquipeCache = [];
         let mapaUsuariosNomes = {};
         let mapaEscritoriosNomes = {};
+        let mapaEscritoriosSlugs = {};
         let lancamentosPeriodoCache = [];
         let feriadosPorAnoCache = {};
 
@@ -616,6 +626,30 @@
             if (n === 1) return 'Master';
             if (n === 2) return 'Gerente';
             return 'Assessor';
+        }
+
+        function atualizarAtalhoTv() {
+            const btnTv = document.getElementById('btn-abrir-tv-escritorio');
+            if (!btnTv) return;
+
+            const visaoSelect = document.getElementById('filtro-hierarquia');
+            const visao = (visaoSelect && visaoSelect.value) ? visaoSelect.value : 'minha';
+
+            let escIdAtivo = sessaoAtual.escritorio_id;
+            if (visao && visao !== 'minha' && visao !== 'todos_escritorios') {
+                escIdAtivo = visao;
+            }
+
+            if (!escIdAtivo || !mapaEscritoriosSlugs[escIdAtivo]) {
+                btnTv.style.display = 'none';
+                return;
+            }
+
+            const slug = mapaEscritoriosSlugs[escIdAtivo];
+            const nomeEsc = mapaEscritoriosNomes[escIdAtivo] || 'Escritório';
+            btnTv.href = `https://boonus.app.br/tv?cliente=${encodeURIComponent(slug)}`;
+            btnTv.textContent = `📺 TV: ${nomeEsc}`;
+            btnTv.style.display = 'inline-flex';
         }
 
         async function obterFeriadosNacionais(ano) {
@@ -782,6 +816,7 @@
 
                 configurarBotoesPorNivel();
                 await carregarEscritoriosDoMaster();
+                atualizarAtalhoTv();
                 await carregarMembrosEquipeAtribuicao();
                 await verificarStatusAssinaturaCorp(emailUser, perfil);
                 await configurarCabecalhoEOnboarding(session, perfil);
@@ -913,6 +948,7 @@
         async function carregarEscritoriosDoMaster() {
             const selectVisao = document.getElementById('filtro-hierarquia');
             mapaEscritoriosNomes = {};
+            mapaEscritoriosSlugs = {};
 
             const ids = new Set();
             if (sessaoAtual.escritorio_id) ids.add(sessaoAtual.escritorio_id);
@@ -928,11 +964,14 @@
             if (ids.size > 0) {
                 const { data: escritorios } = await supabaseClient
                     .from('ES_escritorios')
-                    .select('id, nome')
+                    .select('id, nome, slug')
                     .in('id', Array.from(ids))
                     .order('nome', { ascending: true });
 
-                (escritorios || []).forEach(e => { mapaEscritoriosNomes[e.id] = e.nome; });
+                (escritorios || []).forEach(e => {
+                    mapaEscritoriosNomes[e.id] = e.nome;
+                    mapaEscritoriosSlugs[e.id] = (e.slug && e.slug.trim()) ? e.slug.trim().toLowerCase() : gerarSlug(e.nome);
+                });
 
                 if (sessaoAtual.nivel === 0 || sessaoAtual.nivel === 1) {
                     sessaoAtual.escritorios_master = escritorios || [];
@@ -1074,9 +1113,17 @@
                         <label style="font-size:0.8rem; color:#aaa;">Nome do Escritório</label>
                         <input id="swal-cad-esc-nome" class="swal2-input" placeholder="Ex: Marques Investimentos" style="width:85%;">
                     </div>
-                    <div style="text-align:left;">
+                    <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">CNPJ / Identificador (Opcional)</label>
                         <input id="swal-cad-esc-doc" class="swal2-input" placeholder="00.000.000/0001-00" style="width:85%;">
+                    </div>
+                    <div style="text-align:left; margin-bottom:10px;">
+                        <label style="font-size:0.8rem; color:#aaa;">URL da Logo para a TV (Opcional)</label>
+                        <input id="swal-cad-esc-logo" class="swal2-input" placeholder="https://.../logo.png" style="width:85%;">
+                    </div>
+                    <div style="text-align:left;">
+                        <label style="font-size:0.8rem; color:#aaa;">Link / Contato do QR Code na TV (Opcional)</label>
+                        <input id="swal-cad-esc-qr" class="swal2-input" placeholder="https://wa.me/5521... ou mailto:contato@..." style="width:85%;">
                     </div>
                 `,
                 background: '#111', color: '#fff', confirmButtonColor: '#00ff88',
@@ -1088,18 +1135,22 @@
                     }
                     return {
                         nome: nome,
-                        documento: document.getElementById('swal-cad-esc-doc').value.trim() || null
+                        documento: document.getElementById('swal-cad-esc-doc').value.trim() || null,
+                        logo_src: document.getElementById('swal-cad-esc-logo').value.trim() || './LOGO1.png',
+                        qr_data: document.getElementById('swal-cad-esc-qr').value.trim() || 'mailto:contato@boonus.app.br'
                     };
                 }
             });
 
             if (!formValues) return;
 
+            const slugGerado = gerarSlug(formValues.nome) || `escritorio-${Date.now().toString().slice(-4)}`;
+
             const { data: escCriado, error: errEsc } = await supabaseClient
                 .from('ES_escritorios')
                 .insert([{
                     nome: formValues.nome,
-                    slug: gerarSlug(formValues.nome),
+                    slug: slugGerado,
                     documento: formValues.documento,
                     dono_id: session.user.id,
                     ativo: true
@@ -1117,6 +1168,17 @@
                 .from('ES_master_escritorios')
                 .insert([{ master_auth_id: session.user.id, escritorio_id: escNovo.id }]);
 
+            // Provisiona automaticamente o terminal TV deste escritório
+            await supabaseClient
+                .from('tv_escritorios')
+                .upsert([{
+                    slug: slugGerado,
+                    nome: formValues.nome,
+                    logo_src: formValues.logo_src,
+                    qr_data: formValues.qr_data,
+                    neon_color: '#00ff88'
+                }], { onConflict: 'slug' });
+
             const { error: errUpd } = await supabaseClient
                 .from('ES_usuarios_perfis')
                 .update({
@@ -1131,10 +1193,11 @@
                 return;
             }
 
+            const linkTv = `https://boonus.app.br/tv?cliente=${encodeURIComponent(slugGerado)}`;
             await Swal.fire({
                 icon: 'success',
-                title: 'Escritório cadastrado!',
-                text: `O escritório "${escNovo.nome}" já está ativo na sua conta Master.`,
+                title: 'Escritório & TV cadastrados!',
+                html: `O escritório <strong>${escNovo.nome}</strong> já está ativo.<br><br><span style="font-size:0.82rem; color:#aaa;">Link da TV para clientes e visitantes:</span><br><code style="color:#00ff88; font-size:0.84rem;">${linkTv}</code>`,
                 background: '#111', color: '#fff', confirmButtonColor: '#00ff88'
             });
 
