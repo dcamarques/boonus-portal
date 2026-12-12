@@ -835,7 +835,7 @@
                 </div>
                 <div class="qr-text" id="qr-sidebar-text">QUER ANALISAR SUA<br>CARTEIRA HOJE?</div>
             </div>
-            <div class="version-tag">v: 4.7 (Oportunidades Banners + Texto)</div>
+            <div class="version-tag">v: 4.8 (Realtime Opps + Macro Resilient)</div>
         </div>
     </div>
 
@@ -862,6 +862,8 @@
 
         let oppsQueue = [];
         let oppsSlideIdx = 0;
+        let activeTenantSlug = 'generic';
+        let realtimeChannel = null;
 
         let marketSnapshot = {
             selic: null,
@@ -899,6 +901,15 @@
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;');
+        }
+
+        function registroTemOportunidade(row) {
+            if (!row) return false;
+            const banners = Array.isArray(row.oportunidades_banners)
+                ? row.oportunidades_banners.filter(b => b && typeof b.url === 'string' && b.url.trim() !== '')
+                : [];
+            const temTitulo = !!(row.oportunidade_texto_titulo && String(row.oportunidade_texto_titulo).trim() !== '');
+            return banners.length > 0 || temTitulo;
         }
 
         function buildOportunidadesQueue() {
@@ -1079,13 +1090,17 @@
         setInterval(updateClocks, 1000);
 
         function safeParseFloat(str) {
-            if (!str) return 0;
-            str = str.replace(/[^\d.,-]/g, ''); 
-            const lastComma = str.lastIndexOf(',');
-            const lastDot = str.lastIndexOf('.');
-            if (lastComma > lastDot) return parseFloat(str.replace(/\./g, '').replace(',', '.'));
-            else if (lastDot > lastComma) return parseFloat(str.replace(/,/g, ''));
-            else return parseFloat(str);
+            if (!str) return NaN;
+            const texto = String(str).trim().toUpperCase();
+            if (!texto || texto === '---' || texto === 'N/D' || texto === 'NA' || texto.includes('#')) {
+                return NaN;
+            }
+            const limpo = texto.replace(/[^\d.,-]/g, ''); 
+            const lastComma = limpo.lastIndexOf(',');
+            const lastDot = limpo.lastIndexOf('.');
+            if (lastComma > lastDot) return parseFloat(limpo.replace(/\./g, '').replace(',', '.'));
+            else if (lastDot > lastComma) return parseFloat(limpo.replace(/,/g, ''));
+            else return parseFloat(limpo);
         }
 
         function parseCSV(text) {
@@ -1230,47 +1245,31 @@
             } catch (e) {}
         }
 
-        async function loadTenantConfig() {
-            const urlParams = new URLSearchParams(window.location.search);
-            const tenantParam = urlParams.get('cliente') ? urlParams.get('cliente').toLowerCase() : 'generic';
-            let supabaseClient = null;
-            
-            try {
-                if (typeof window.supabase === 'undefined') throw new Error("Supabase não carregado a tempo.");
-                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-                
-                const fetchPromise = supabaseClient.from('tv_escritorios').select('*').eq('slug', tenantParam).single();
-                const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout Supabase')), 4000));
-                
-                const response = await Promise.race([fetchPromise, timeoutPromise]);
-                if (response.error) throw response.error;
-                
-                if (response.data) {
-                    TENANT_CONFIG.neonColor = response.data.neon_color || TENANT_CONFIG.neonColor;
-                    if (response.data.logo_src && response.data.logo_src !== "logo.png") {
-                        TENANT_CONFIG.logoSrc = response.data.logo_src;
-                    }
-                    TENANT_CONFIG.qrData = response.data.qr_data || TENANT_CONFIG.qrData;
-                    TENANT_CONFIG.publiImages = Array.isArray(response.data.publi_images)
-                        ? response.data.publi_images.filter(item => typeof item === 'string' && item.trim() !== '')
-                        : [];
+        function aplicarConfigTenantNoDom(row) {
+            if (!row) return;
+            TENANT_CONFIG.neonColor = row.neon_color || TENANT_CONFIG.neonColor;
+            if (row.logo_src && row.logo_src !== "logo.png") {
+                TENANT_CONFIG.logoSrc = row.logo_src;
+            }
+            TENANT_CONFIG.qrData = row.qr_data || TENANT_CONFIG.qrData;
+            TENANT_CONFIG.publiImages = Array.isArray(row.publi_images)
+                ? row.publi_images.filter(item => typeof item === 'string' && item.trim() !== '')
+                : [];
 
-                    TENANT_CONFIG.oportunidadesBanners = Array.isArray(response.data.oportunidades_banners)
-                        ? response.data.oportunidades_banners
-                        : [];
-                    TENANT_CONFIG.oportunidadeTextoTitulo = response.data.oportunidade_texto_titulo || '';
-                    TENANT_CONFIG.oportunidadeTextoCorpo = response.data.oportunidade_texto_corpo || '';
-                    TENANT_CONFIG.oportunidadeTextoTempo = parseInt(response.data.oportunidade_texto_tempo, 10) || 13;
+            TENANT_CONFIG.oportunidadesBanners = Array.isArray(row.oportunidades_banners)
+                ? row.oportunidades_banners
+                : [];
+            TENANT_CONFIG.oportunidadeTextoTitulo = row.oportunidade_texto_titulo || '';
+            TENANT_CONFIG.oportunidadeTextoCorpo = row.oportunidade_texto_corpo || '';
+            TENANT_CONFIG.oportunidadeTextoTempo = parseInt(row.oportunidade_texto_tempo, 10) || 13;
 
-                    TENANT_CONFIG.urlRadar = response.data.url_radar || TENANT_CONFIG.urlRadar;
-                    TENANT_CONFIG.urlMacro = response.data.url_macro || TENANT_CONFIG.urlMacro;
-                    TENANT_CONFIG.urlContador = response.data.url_contador || '';
-                }
-            } catch (err) {}
+            TENANT_CONFIG.urlRadar = row.url_radar || TENANT_CONFIG.urlRadar;
+            TENANT_CONFIG.urlMacro = row.url_macro || TENANT_CONFIG.urlMacro;
+            TENANT_CONFIG.urlContador = row.url_contador || '';
 
             buildOportunidadesQueue();
             document.documentElement.style.setProperty('--neon-color', TENANT_CONFIG.neonColor);
-            
+
             if (TENANT_CONFIG.logoSrc) {
                 const logoEl = document.getElementById('header-logo');
                 logoEl.src = TENANT_CONFIG.logoSrc;
@@ -1281,6 +1280,79 @@
                 qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(TENANT_CONFIG.qrData)}`;
                 qrImg.style.display = 'block';
             }
+        }
+
+        function assinarRealtimeEscritorio(supabaseClient, slugAlvo) {
+            if (!supabaseClient || !slugAlvo) return;
+            try {
+                if (realtimeChannel && typeof supabaseClient.removeChannel === 'function') {
+                    supabaseClient.removeChannel(realtimeChannel);
+                }
+                realtimeChannel = supabaseClient
+                    .channel(`tv_escritorios_${slugAlvo}`)
+                    .on('postgres_changes', {
+                        event: '*',
+                        schema: 'public',
+                        table: 'tv_escritorios',
+                        filter: `slug=eq.${slugAlvo}`
+                    }, (payload) => {
+                        if (payload && payload.new) {
+                            aplicarConfigTenantNoDom(payload.new);
+                            if (blocks[bIdx] === 'block-opps' && !isPaused) {
+                                runOportunidadesSequence(0);
+                            }
+                        }
+                    })
+                    .subscribe();
+            } catch (e) {}
+        }
+
+        async function loadTenantConfig() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const temParamCliente = !!(urlParams.get('cliente') && urlParams.get('cliente').trim());
+            const tenantParam = temParamCliente ? urlParams.get('cliente').trim().toLowerCase() : 'generic';
+            let supabaseClient = null;
+            
+            try {
+                if (typeof window.supabase === 'undefined') throw new Error("Supabase não carregado a tempo.");
+                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+                
+                const fetchPromise = supabaseClient.from('tv_escritorios').select('*').eq('slug', tenantParam).maybeSingle();
+                const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout Supabase')), 4000));
+                
+                const response = await Promise.race([fetchPromise, timeoutPromise]);
+                let registroEscolhido = (response && response.data) ? response.data : null;
+
+                // Se abriu /tv puro (sem ?cliente=) e 'generic' não tem oportunidades, busca o primeiro registro com oportunidade
+                if (!temParamCliente && !registroTemOportunidade(registroEscolhido)) {
+                    const { data: todosRows } = await supabaseClient
+                        .from('tv_escritorios')
+                        .select('*')
+                        .limit(20);
+                    if (Array.isArray(todosRows) && todosRows.length > 0) {
+                        const comOpp = todosRows.find(r => registroTemOportunidade(r));
+                        if (comOpp) {
+                            registroEscolhido = comOpp;
+                        } else if (!registroEscolhido) {
+                            registroEscolhido = todosRows[0];
+                        }
+                    }
+                }
+
+                if (registroEscolhido) {
+                    const novoSlug = (registroEscolhido.slug || tenantParam).toLowerCase();
+                    if (novoSlug !== activeTenantSlug || !realtimeChannel) {
+                        activeTenantSlug = novoSlug;
+                        assinarRealtimeEscritorio(supabaseClient, activeTenantSlug);
+                    }
+                    aplicarConfigTenantNoDom(registroEscolhido);
+                } else {
+                    buildOportunidadesQueue();
+                }
+            } catch (err) {
+                buildOportunidadesQueue();
+            }
+
             applyContextualSidebar(blocks[bIdx]);
             
             if (TENANT_CONFIG.urlContador) {
@@ -1291,7 +1363,7 @@
             }
 
             if (supabaseClient) {
-                setTimeout(() => registrarAcessoFallback(supabaseClient, tenantParam), 2500);
+                setTimeout(() => registrarAcessoFallback(supabaseClient, activeTenantSlug), 2500);
             }
         }
 
@@ -1411,74 +1483,162 @@
             } catch (e) { }
         }
 
+        function aplicarTaxaFixaNoDom(chave, formattedPct) {
+            if (!formattedPct) return;
+            if (chave === 'selic') {
+                const el = document.getElementById('selic-val');
+                if (el) el.innerText = formattedPct;
+                marketSnapshot.selic = formattedPct;
+            } else if (chave === 'ipca') {
+                const el = document.getElementById('ipca-val');
+                if (el) el.innerText = formattedPct;
+                marketSnapshot.ipca = formattedPct;
+            } else if (chave === 'cdi') {
+                const el = document.getElementById('cdi-val');
+                if (el) el.innerText = formattedPct;
+                marketSnapshot.cdi = formattedPct;
+            }
+        }
+
+        function restaurarCacheTaxasFixas() {
+            try {
+                const raw = localStorage.getItem('boonus_macro_rates_cache');
+                if (!raw) return;
+                const cache = JSON.parse(raw);
+                if (cache.selic) aplicarTaxaFixaNoDom('selic', cache.selic);
+                if (cache.ipca) aplicarTaxaFixaNoDom('ipca', cache.ipca);
+                if (cache.cdi) aplicarTaxaFixaNoDom('cdi', cache.cdi);
+                updatePulseCard();
+            } catch (e) {}
+        }
+
+        function salvarCacheTaxasFixas() {
+            try {
+                localStorage.setItem('boonus_macro_rates_cache', JSON.stringify({
+                    selic: marketSnapshot.selic,
+                    ipca: marketSnapshot.ipca,
+                    cdi: marketSnapshot.cdi
+                }));
+            } catch (e) {}
+        }
+
+        async function buscarTaxaBcbSgs(serieCodigo) {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 4500);
+            try {
+                const res = await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${serieCodigo}/dados/ultimos/1?formato=json`, { signal: controller.signal });
+                clearTimeout(timeoutId);
+                if (!res.ok) return null;
+                const arr = await res.json();
+                if (Array.isArray(arr) && arr.length > 0 && arr[0].valor !== undefined) {
+                    const num = safeParseFloat(arr[0].valor);
+                    if (!isNaN(num) && num > 0) {
+                        return num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+                    }
+                }
+                return null;
+            } catch (e) {
+                clearTimeout(timeoutId);
+                return null;
+            }
+        }
+
+        async function complementarTaxasFixasSeFaltar() {
+            let alterou = false;
+            if (!marketSnapshot.selic) {
+                const v = await buscarTaxaBcbSgs(432);
+                if (v) { aplicarTaxaFixaNoDom('selic', v); alterou = true; }
+            }
+            if (!marketSnapshot.ipca) {
+                const v = await buscarTaxaBcbSgs(13522);
+                if (v) { aplicarTaxaFixaNoDom('ipca', v); alterou = true; }
+            }
+            if (!marketSnapshot.cdi) {
+                const v = await buscarTaxaBcbSgs(4391);
+                if (v) { aplicarTaxaFixaNoDom('cdi', v); alterou = true; }
+            }
+            if (alterou) {
+                salvarCacheTaxasFixas();
+                updatePulseCard();
+            }
+        }
+
         async function fetchMacro() {
-            if (!TENANT_CONFIG.urlMacro) return;
+            restaurarCacheTaxasFixas();
+            document.getElementById('selic-spark').innerHTML = generateSparklineSvg(true);
+            document.getElementById('ipca-spark').innerHTML = generateSparklineSvg(true);
+            document.getElementById('cdi-spark').innerHTML = generateSparklineSvg(true);
+
+            if (!TENANT_CONFIG.urlMacro) {
+                await complementarTaxasFixasSeFaltar();
+                return;
+            }
+
             try {
                 const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 4000);
+                const timeoutId = setTimeout(() => controller.abort(), 7000);
                 const response = await fetch(TENANT_CONFIG.urlMacro + '&t=' + new Date().getTime(), { signal: controller.signal });
                 clearTimeout(timeoutId);
-                if (!response.ok) return;
-                const data = parseCSV(await response.text());
-                
-                document.getElementById('selic-spark').innerHTML = generateSparklineSvg(true);
-                document.getElementById('ipca-spark').innerHTML = generateSparklineSvg(true);
-                document.getElementById('cdi-spark').innerHTML = generateSparklineSvg(true);
+                if (response.ok) {
+                    const data = parseCSV(await response.text());
+                    data.forEach(cols => {
+                        if (cols.length >= 2) {
+                            const indice = cols[0].toUpperCase().trim();
+                            const price = safeParseFloat(cols[1]);
+                            let variation = cols.length >= 3 ? safeParseFloat(cols[2]) : 0;
+                            if (isNaN(variation)) variation = 0;
 
-                data.forEach(cols => {
-                    if (cols.length >= 2) {
-                        const indice = cols[0].toUpperCase().trim();
-                        const price = safeParseFloat(cols[1]);
-                        let variation = cols.length >= 3 ? safeParseFloat(cols[2]) : 0;
-                        let valId = ''; let varId = ''; let isPercentOnly = false;
-                        let cardId = ''; let sparkId = '';
-                        
-                        if (indice.includes('IBOV')) { valId = 'ibov-val'; varId = 'ibov-var'; cardId = 'card-ibov'; sparkId = 'ibov-spark'; }
-                        else if (indice.includes('S&P') || indice.includes('INX')) { valId = 'sp500-val'; varId = 'sp500-var'; cardId = 'card-sp500'; sparkId = 'sp500-spark'; }
-                        else if (indice.includes('NASDAQ') || indice.includes('IXIC')) { valId = 'nasdaq-val'; varId = 'nasdaq-var'; cardId = 'card-nasdaq'; sparkId = 'nasdaq-spark'; }
-                        else if (indice.includes('SELIC')) { valId = 'selic-val'; isPercentOnly = true; }
-                        else if (indice.includes('IPCA')) { valId = 'ipca-val'; isPercentOnly = true; }
-                        else if (indice.includes('CDI')) { valId = 'cdi-val'; isPercentOnly = true; }
-                        
-                        if (valId && !isNaN(price) && price > 0) {
-                            const formatted = price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-                            if (isPercentOnly) { 
-                                document.getElementById(valId).innerText = formatted + '%';
-                                if (valId === 'selic-val') marketSnapshot.selic = formatted + '%';
-                                if (valId === 'ipca-val') marketSnapshot.ipca = formatted + '%';
-                                if (valId === 'cdi-val') marketSnapshot.cdi = formatted + '%';
-                            } 
-                            else {
-                                document.getElementById(valId).innerText = formatted;
-                                if (valId === 'ibov-val') { marketSnapshot.ibov = formatted; marketSnapshot.ibovVar = variation; }
-                                if (valId === 'sp500-val') { marketSnapshot.sp500 = formatted; marketSnapshot.sp500Var = variation; }
+                            let valId = ''; let varId = ''; let isPercentOnly = false;
+                            let cardId = ''; let sparkId = '';
+                            let taxaKey = '';
+                            
+                            if (indice.includes('IBOV')) { valId = 'ibov-val'; varId = 'ibov-var'; cardId = 'card-ibov'; sparkId = 'ibov-spark'; }
+                            else if (indice.includes('S&P') || indice.includes('INX')) { valId = 'sp500-val'; varId = 'sp500-var'; cardId = 'card-sp500'; sparkId = 'sp500-spark'; }
+                            else if (indice.includes('NASDAQ') || indice.includes('IXIC')) { valId = 'nasdaq-val'; varId = 'nasdaq-var'; cardId = 'card-nasdaq'; sparkId = 'nasdaq-spark'; }
+                            else if (indice.includes('SELIC')) { valId = 'selic-val'; isPercentOnly = true; taxaKey = 'selic'; }
+                            else if (indice.includes('IPCA')) { valId = 'ipca-val'; isPercentOnly = true; taxaKey = 'ipca'; }
+                            else if (indice.includes('CDI')) { valId = 'cdi-val'; isPercentOnly = true; taxaKey = 'cdi'; }
+                            
+                            if (valId && !isNaN(price) && price > 0) {
+                                const formatted = price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                                if (isPercentOnly) { 
+                                    aplicarTaxaFixaNoDom(taxaKey, formatted + '%');
+                                } 
+                                else {
+                                    document.getElementById(valId).innerText = formatted;
+                                    if (valId === 'ibov-val') { marketSnapshot.ibov = formatted; marketSnapshot.ibovVar = variation; }
+                                    if (valId === 'sp500-val') { marketSnapshot.sp500 = formatted; marketSnapshot.sp500Var = variation; }
 
-                                const varEl = document.getElementById(varId);
-                                const cardEl = document.getElementById(cardId);
-                                const sparkEl = document.getElementById(sparkId);
+                                    const varEl = document.getElementById(varId);
+                                    const cardEl = document.getElementById(cardId);
+                                    const sparkEl = document.getElementById(sparkId);
 
-                                if(varEl) { 
-                                    const isUp = variation >= 0; 
-                                    varEl.innerText = (isUp ? '▲ ' : '▼ ') + Math.abs(variation).toFixed(2) + '%'; 
-                                    
-                                    if(cardEl) {
-                                        cardEl.classList.remove('falling', 'highlight-up');
-                                        if (isUp) {
-                                            if (variation >= 0.8) cardEl.classList.add('highlight-up');
-                                            varEl.className = "badge-pill badge-up";
-                                        } else {
-                                            cardEl.classList.add('falling');
-                                            varEl.className = "badge-pill";
+                                    if(varEl) { 
+                                        const isUp = variation >= 0; 
+                                        varEl.innerText = (isUp ? '▲ ' : '▼ ') + Math.abs(variation).toFixed(2) + '%'; 
+                                        
+                                        if(cardEl) {
+                                            cardEl.classList.remove('falling', 'highlight-up');
+                                            if (isUp) {
+                                                if (variation >= 0.8) cardEl.classList.add('highlight-up');
+                                                varEl.className = "badge-pill badge-up";
+                                            } else {
+                                                cardEl.classList.add('falling');
+                                                varEl.className = "badge-pill";
+                                            }
                                         }
+                                        if(sparkEl) sparkEl.innerHTML = generateSparklineSvg(isUp);
                                     }
-                                    if(sparkEl) sparkEl.innerHTML = generateSparklineSvg(isUp);
                                 }
                             }
                         }
-                    }
-                });
-                updatePulseCard();
-            } catch (e) { }
+                    });
+                    salvarCacheTaxasFixas();
+                }
+            } catch (e) {}
+
+            await complementarTaxasFixasSeFaltar();
+            updatePulseCard();
         }
 
         async function fetchAwesome() {
@@ -1880,13 +2040,21 @@
                 
                 requestWakeLock();
                 document.addEventListener('click', function() { if (!wakeLock) requestWakeLock(); }, { once: true });
-                document.addEventListener('visibilitychange', function() { if (wakeLock !== null && document.visibilityState === 'visible') requestWakeLock(); });
+                document.addEventListener('visibilitychange', function() {
+                    if (wakeLock !== null && document.visibilityState === 'visible') requestWakeLock();
+                    if (document.visibilityState === 'visible') {
+                        loadTenantConfig().then(() => fetchOpportunities());
+                        fetchMacro();
+                    }
+                });
 
                 setTimeout(() => {
                     shouldRefresh = true;
                 }, 3 * 60 * 60 * 1000);
 
                 restoreLastSessionTicker();
+                restaurarCacheTaxasFixas();
+
                 loadTenantConfig().then(() => {
                     fetchOpportunities();
                 });
@@ -1906,8 +2074,8 @@
 
                 setInterval(() => {
                     loadTenantConfig().then(() => fetchOpportunities());
-                }, 300000);
-                setInterval(fetchMacro, 300000);         
+                }, 25000);
+                setInterval(fetchMacro, 120000);         
                 setInterval(fetchBrapi, 300000);         
                 setInterval(fetchAwesome, 60000);        
                 setInterval(fetchAgenda, 300000);         
