@@ -21,6 +21,7 @@
             --text-secondary: #94a3b8;
             --accent: #2563eb;
             --accent-hover: #1d4ed8;
+            --neon: #10b981;
             --badge-active: #059669;
             --badge-soon: #d97706;
         }
@@ -43,20 +44,20 @@
         }
 
         .container {
-            max-width: 1000px;
+            max-width: 1040px;
             margin: 0 auto;
             width: 100%;
         }
 
         header {
             text-align: center;
-            margin-bottom: 3.5rem;
+            margin-bottom: 2.5rem;
         }
 
         .logo-img {
             max-width: 260px;
             height: auto;
-            margin-bottom: 1.5rem;
+            margin-bottom: 1.25rem;
             display: block;
             margin-left: auto;
             margin-right: auto;
@@ -65,9 +66,74 @@
         .subtitle {
             color: var(--text-secondary);
             font-size: 1.1rem;
-            max-width: 600px;
-            margin: 0 auto;
+            max-width: 640px;
+            margin: 0 auto 1.75rem auto;
             line-height: 1.6;
+        }
+
+        .hero-cta-box {
+            background: linear-gradient(135deg, rgba(37, 99, 235, 0.16), rgba(16, 185, 129, 0.12));
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            border-radius: 14px;
+            padding: 1.5rem;
+            max-width: 780px;
+            margin: 0 auto;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            text-align: left;
+        }
+
+        .hero-cta-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #ffffff;
+            margin-bottom: 0.3rem;
+        }
+
+        .hero-cta-desc {
+            font-size: 0.9rem;
+            color: #cbd5e1;
+            line-height: 1.45;
+        }
+
+        .hero-cta-actions {
+            display: flex;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .btn-cta-main {
+            background-color: var(--neon);
+            color: #06281e;
+            text-decoration: none;
+            padding: 0.7rem 1.2rem;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            transition: opacity 0.2s ease;
+        }
+
+        .btn-cta-main:hover {
+            opacity: 0.9;
+        }
+
+        .btn-cta-ghost {
+            background-color: rgba(15, 23, 42, 0.7);
+            color: #f8fafc;
+            border: 1px solid #475569;
+            text-decoration: none;
+            padding: 0.7rem 1.15rem;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: border-color 0.2s ease;
+        }
+
+        .btn-cta-ghost:hover {
+            border-color: #94a3b8;
         }
 
         .grid {
@@ -172,6 +238,19 @@
             color: var(--text-secondary);
             font-size: 0.85rem;
         }
+
+        @media (max-width: 640px) {
+            .hero-cta-box {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .hero-cta-actions {
+                flex-direction: column;
+            }
+            .btn-cta-main, .btn-cta-ghost {
+                text-align: center;
+            }
+        }
     </style>
 </head>
 <body>
@@ -179,7 +258,18 @@
     <div class="container">
         <header>
             <img src="LOGO1.png" alt="Logo Boonus" class="logo-img">
-            <p class="subtitle">Portal central de serviços, ferramentas analíticas e soluções integradas.</p>
+            <p class="subtitle">Portal central de serviços, ferramentas analíticas e soluções integradas para escritórios e gestão financeira.</p>
+
+            <div class="hero-cta-box">
+                <div>
+                    <div class="hero-cta-title">Centralize metas, equipe e indicadores em tempo real</div>
+                    <div class="hero-cta-desc">Crie seu acesso ou explore o terminal ao vivo no navegador para conhecer o ecossistema Boonus.</div>
+                </div>
+                <div class="hero-cta-actions">
+                    <a href="https://boonus.app.br/app/login.html" class="btn-cta-main">Acessar / Cadastrar no App</a>
+                    <a href="https://tv.boonus.app.br" class="btn-cta-ghost">Ver TV ao Vivo</a>
+                </div>
+            </div>
         </header>
 
         <main class="grid">
@@ -196,7 +286,20 @@
                 <a href="https://tv.boonus.app.br" class="btn btn-primary">Acessar Terminal &rarr;</a>
             </article>
 
-            <!-- Solução 2: MyMoney -->
+            <!-- Solução 2: Gestão & Metas (/app) -->
+            <article class="card">
+                <div>
+                    <div class="card-header">
+                        <span class="icon">🎯</span>
+                        <span class="badge badge-active">Disponível</span>
+                    </div>
+                    <h2>Gestão de Metas &amp; Equipe</h2>
+                    <p>Acompanhamento de metas, ritmo por dias úteis, catálogo de produtos e produtividade da equipe.</p>
+                </div>
+                <a href="https://boonus.app.br/app/login.html" class="btn btn-primary">Entrar no Painel &rarr;</a>
+            </article>
+
+            <!-- Solução 3: MyMoney -->
             <article class="card">
                 <div>
                     <div class="card-header">
@@ -209,7 +312,7 @@
                 <a href="https://boonus.app.br/mymoney" class="btn btn-primary">Acessar MyMoney &rarr;</a>
             </article>
 
-            <!-- Solução 3: Agenda -->
+            <!-- Solução 4: Agenda -->
             <article class="card">
                 <div>
                     <div class="card-header">
@@ -222,7 +325,7 @@
                 <a href="https://tv.boonus.app.br/agenda" class="btn btn-primary">Acessar Agenda &rarr;</a>
             </article>
 
-            <!-- Solução 4: Operações de Crédito -->
+            <!-- Solução 5: Operações de Crédito -->
             <article class="card">
                 <div>
                     <div class="card-header">
@@ -235,14 +338,14 @@
                 <a href="https://boonus.app.br/credito" class="btn btn-primary">Acessar Crédito &rarr;</a>
             </article>
 
-            <!-- Solução 5: Em breve / Futura Solução -->
+            <!-- Solução 6: Em breve / Futura Solução -->
             <article class="card">
                 <div>
                     <div class="card-header">
                         <span class="icon">📊</span>
                         <span class="badge badge-soon">Em Breve</span>
                     </div>
-                    <h2>Consultoria & Ferramentas</h2>
+                    <h2>Consultoria &amp; Ferramentas</h2>
                     <p>Módulos de suporte operacional, simulações personalizadas e relatórios estratégicos.</p>
                 </div>
                 <a href="#" class="btn btn-disabled" tabindex="-1">Em Breve</a>
