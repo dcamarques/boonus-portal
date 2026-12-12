@@ -104,7 +104,7 @@
             height: 100%;
             display: none;
             opacity: 0;
-            transition: opacity 0.85s ease;
+            transition: opacity 0.65s ease;
             flex-direction: column;
             justify-content: center;
             align-items: center;
@@ -176,7 +176,7 @@
         }
         #fullscreen-toggle-btn .material-symbols-outlined { font-size: 16px; color: inherit; }
 
-        /* CENA PULSO DO DIA (SÍNTESE EXECUTIVA ESPAÇADA E LEGÍVEL) */
+        /* CENA PULSO DO DIA */
         .pulse-grid {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
@@ -722,7 +722,7 @@
                 </div>
                 <div class="qr-text" id="qr-sidebar-text">QUER ANALISAR SUA<br>CARTEIRA HOJE?</div>
             </div>
-            <div class="version-tag">v: 4.1 (Pulse Layout + Bottom Timer)</div>
+            <div class="version-tag">v: 4.2 (No Blank Screen + Short Wait)</div>
         </div>
     </div>
 
@@ -810,7 +810,7 @@
                 document.getElementById('br-time').innerText = now.toLocaleTimeString('pt-BR', {...opts, timeZone: 'America/Sao_Paulo'});
                 document.getElementById('ny-time').innerText = now.toLocaleTimeString('pt-BR', {...opts, timeZone: 'America/New_York'});
                 document.getElementById('ld-time').innerText = now.toLocaleTimeString('pt-BR', {...opts, timeZone: 'Europe/London'});
-                document.getElementById('tk-time').innerText = now.toLocaleTimeString('pt-BR', {...opts, timeZone: 'Asia/Tokyo'});
+                document.getElementById('tk-time').innerText = now.toLocaleTimeString('pt-BR', {...opts, timeZone: 'America/Tokyo'});
             } catch(e) {
                 const now = new Date();
                 document.getElementById('br-time').innerText = now.toLocaleTimeString('pt-BR');
@@ -1089,7 +1089,7 @@
                 
                 data.forEach((cols, idx) => {
                     if (idx >= 6) return;
-                    if (cols.length >= 3) {
+                    if (cols.length >= 3 && (cols[0] || cols[1])) {
                         if (cardCount === 3) html += '</div><div class="card-column">';
                         const [classe, ativo, taxa, destaque, logoUrl] = cols;
                         html += `<div class="dynamic-card high-impact">
@@ -1129,7 +1129,7 @@
                 
                 data.forEach((cols, idx) => {
                     if (idx >= 6) return;
-                    if (cols.length >= 2) {
+                    if (cols.length >= 2 && (cols[0] || cols[1])) {
                         if (cardCount === 3) html += '</div><div class="card-column">';
                         const [dataHora, indicador, impacto, projecao] = cols;
                         const isAlto = impacto && impacto.toUpperCase().includes('ALTO');
@@ -1456,32 +1456,46 @@
             if (blockId === 'block-news') return newsList.length > 0;
             if (blockId === 'block-opps') {
                 const opps = document.getElementById('opps-container');
-                return opps && opps.textContent.trim().length > 0;
+                return opps && opps.querySelector('.dynamic-card') !== null;
             }
-            if (blockId === 'block-publi') return TENANT_CONFIG.publiImages && TENANT_CONFIG.publiImages.length > 0;
+            if (blockId === 'block-publi') return Array.isArray(TENANT_CONFIG.publiImages) && TENANT_CONFIG.publiImages.length > 0;
             if (blockId === 'block-agenda') {
                 const agenda = document.getElementById('agenda-container');
-                return agenda && agenda.textContent.trim().length > 0;
+                return agenda && agenda.querySelector('.dynamic-card') !== null;
             }
             return true;
         }
 
         function getBlockDuration(blockId) {
+            if (!hasContent(blockId)) return 2500;
             if (blockId === 'block-news') return 45000;
             if (blockId === 'block-pulse') return 18000;
             return 24000;
         }
 
+        function hideAllOtherBlocks(exceptId) {
+            blocks.forEach(id => {
+                if (id !== exceptId) {
+                    const el = document.getElementById(id);
+                    if (el) {
+                        el.style.opacity = 0;
+                        el.style.display = 'none';
+                    }
+                }
+            });
+        }
+
         function cycle() {
             try {
-                const cur = document.getElementById(blocks[bIdx]);
-                cur.style.opacity = 0;
+                const currentId = blocks[bIdx];
+                const cur = document.getElementById(currentId);
+                if (cur) cur.style.opacity = 0;
                 
                 setTimeout(() => {
-                    cur.style.display = 'none';
-                    if(blocks[bIdx] === 'block-publi') {
+                    if (cur) cur.style.display = 'none';
+                    if (currentId === 'block-publi') {
                         const vid = document.getElementById('publi-vid');
-                        vid.pause(); vid.removeAttribute('src'); vid.load();
+                        if (vid) { vid.pause(); vid.removeAttribute('src'); vid.load(); }
                     }
                     
                     if (bIdx === blocks.length - 1 && shouldRefresh) {
@@ -1496,33 +1510,47 @@
                     } while (!hasContent(blocks[bIdx]) && attempts < blocks.length);
                     
                     const nextId = blocks[bIdx];
+                    if (!hasContent(nextId)) {
+                        bIdx = 0;
+                        const fallbackId = blocks[bIdx];
+                        hideAllOtherBlocks(fallbackId);
+                        const fbEl = document.getElementById(fallbackId);
+                        updatePulseCard();
+                        applyContextualSidebar(fallbackId);
+                        if (fbEl) {
+                            fbEl.style.display = 'flex';
+                            setTimeout(() => fbEl.style.opacity = 1, 30);
+                        }
+                        const fbTime = getBlockDuration(fallbackId);
+                        startSceneProgress(fbTime);
+                        cycleTimeout = setTimeout(cycle, fbTime);
+                        return;
+                    }
+
                     const nxt = document.getElementById(nextId);
 
                     if (nextId === 'block-pulse') {
                         updatePulseCard();
                     }
                     
-                    if(nextId === 'block-publi') {
+                    if (nextId === 'block-publi') {
                         const imgPubli = document.getElementById('publi-img');
                         const vidPubli = document.getElementById('publi-vid');
-                        
-                        if(TENANT_CONFIG.publiImages && TENANT_CONFIG.publiImages.length > 0) {
-                            const currentMedia = TENANT_CONFIG.publiImages[pIdx];
-                            if(currentMedia.toLowerCase().endsWith('.mp4')) {
+                        const currentMedia = TENANT_CONFIG.publiImages[pIdx];
+                        if (currentMedia) {
+                            if (currentMedia.toLowerCase().endsWith('.mp4')) {
                                 imgPubli.style.display = 'none';
                                 vidPubli.style.display = 'block';
                                 vidPubli.src = currentMedia;
                                 vidPubli.load(); 
-                                let playPromise = vidPubli.play();
-                                if (playPromise !== undefined) playPromise.catch(error => {});
+                                const playPromise = vidPubli.play();
+                                if (playPromise !== undefined) playPromise.catch(() => {});
                             } else {
                                 vidPubli.style.display = 'none';
                                 imgPubli.style.display = 'block';
                                 imgPubli.src = currentMedia + '?v=' + Date.now(); 
                             }
                             pIdx = (pIdx + 1) % TENANT_CONFIG.publiImages.length;
-                        } else {
-                            cycle(); return;
                         }
                     }
 
@@ -1531,18 +1559,21 @@
                         newsIdx = (newsIdx + 1) % newsList.length;
                     }
 
+                    hideAllOtherBlocks(nextId);
                     applyContextualSidebar(nextId);
                     
-                    nxt.style.display = 'flex';
-                    nxt.scrollTop = 0;
-                    setTimeout(() => nxt.style.opacity = 1, 50);
+                    if (nxt) {
+                        nxt.style.display = 'flex';
+                        nxt.scrollTop = 0;
+                        setTimeout(() => nxt.style.opacity = 1, 40);
+                    }
                     
                     const nextTime = getBlockDuration(nextId);
                     startSceneProgress(nextTime);
                     cycleTimeout = setTimeout(cycle, nextTime);
-                }, 800);
+                }, 400);
             } catch(e) { 
-                cycleTimeout = setTimeout(cycle, 10000); 
+                cycleTimeout = setTimeout(cycle, 2500); 
             }
         }
 
