@@ -804,4 +804,1194 @@
                     <div class="info-card" id="card-eur">
                         <img src="https://flagcdn.com/w40/eu.png" class="country-flag" alt="EU">
                         <div class="card-icon currency-icon"><span class="material-symbols-outlined">euro</span></div>
-                        <div class="card-data"><h3>EURO <span style="font-size: 0.75rem; color: #888; display: inline-block;">(EUR)</span></h3><div id="eur-
+                        <div class="card-data"><h3>EURO <span style="font-size: 0.75rem; color: #888; display: inline-block;">(EUR)</span></h3><div id="eur-val" class="info-val">---</div><div class="info-sub"><span id="eur-var" class="badge-pill badge-up">---</span></div></div>
+                        <div class="sparkline-box" id="eur-spark"></div>
+                    </div>
+                    <div class="info-card" id="card-gbp">
+                        <img src="https://flagcdn.com/w40/gb.png" class="country-flag" alt="GB">
+                        <div class="card-icon currency-icon"><span class="material-symbols-outlined">currency_pound</span></div>
+                        <div class="card-data"><h3>LIBRA <span style="font-size: 0.75rem; color: #888; display: inline-block;">(GBP)</span></h3><div id="gbp-val" class="info-val">---</div><div class="info-sub"><span id="gbp-var" class="badge-pill badge-up">---</span></div></div>
+                        <div class="sparkline-box" id="gbp-spark"></div>
+                    </div>
+                    
+                    <div class="info-card" id="card-jpy">
+                        <img src="https://flagcdn.com/w40/jp.png" class="country-flag" alt="JP">
+                        <div class="card-icon currency-icon"><span class="material-symbols-outlined">currency_yen</span></div>
+                        <div class="card-data"><h3>IENE <span style="font-size: 0.75rem; color: #888; display: inline-block;">(JPY)</span></h3><div id="jpy-val" class="info-val">---</div><div class="info-sub"><span id="jpy-var" class="badge-pill badge-up">---</span></div></div>
+                        <div class="sparkline-box" id="jpy-spark"></div>
+                    </div>
+                    <div class="info-card" id="card-cny">
+                        <img src="https://flagcdn.com/w40/cn.png" class="country-flag" alt="CN">
+                        <div class="card-icon currency-icon"><span class="material-symbols-outlined">currency_yuan</span></div>
+                        <div class="card-data"><h3>YUAN <span style="font-size: 0.75rem; color: #888; display: inline-block;">(CNY)</span></h3><div id="cny-val" class="info-val">---</div><div class="info-sub"><span id="cny-var" class="badge-pill badge-up">---</span></div></div>
+                        <div class="sparkline-box" id="cny-spark"></div>
+                    </div>
+                    <div class="info-card" id="card-chf">
+                        <img src="https://flagcdn.com/w40/ch.png" class="country-flag" alt="CH">
+                        <div class="card-icon currency-icon"><span class="material-symbols-outlined">account_balance</span></div>
+                        <div class="card-data"><h3>FRANCO <span style="font-size: 0.75rem; color: #888; display: inline-block;">(CHF)</span></h3><div id="chf-val" class="info-val">---</div><div class="info-sub"><span id="chf-var" class="badge-pill badge-up">---</span></div></div>
+                        <div class="sparkline-box" id="chf-spark"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="scene-progress-track"><div id="scene-progress-bar"></div></div>
+        </div>
+
+        <div class="sidebar-qr" onclick="handleSidebarAction()">
+            <div class="qr-section">
+                <div class="qr-context-kicker" id="qr-context-kicker">Visão Geral</div>
+                <div class="qr-box">
+                    <img id="qr-sidebar-img" src="" alt="QR Code" style="display:none;">
+                </div>
+                <div class="qr-text" id="qr-sidebar-text">QUER ANALISAR SUA<br>CARTEIRA HOJE?</div>
+            </div>
+            <div class="version-tag">v: 4.6 (Oportunidades Banners + Texto)</div>
+        </div>
+    </div>
+
+    <button id="fullscreen-toggle-btn" type="button" onclick="toggleFullScreen(event)" aria-label="Tela Cheia" title="Tela Cheia">
+        <span class="material-symbols-outlined" id="fs-icon">fullscreen</span>
+    </button>
+
+    <script>
+        let cycleTimeout = null;
+        let pauseTimeout = null;
+        let oppsSlideTimeout = null;
+        let progressInterval = null;
+        let sceneStartTime = Date.now();
+        let sceneDuration = 18000;
+        let isPaused = false;
+        let bIdx = 0;
+        let pIdx = 0;
+
+        const blocks = ['block-pulse', 'block-news', 'block-opps', 'block-publi', 'block-macro', 'block-agenda', 'block-coins'];
+        let newsList = [];
+        let newsIdx = 0;
+        let wakeLock = null;
+        let shouldRefresh = false;
+
+        let oppsQueue = [];
+        let oppsSlideIdx = 0;
+        let hasLegacyCsvOpps = false;
+
+        let marketSnapshot = {
+            selic: null,
+            ipca: null,
+            cdi: null,
+            ibov: null,
+            ibovVar: null,
+            sp500: null,
+            sp500Var: null,
+            usd: null,
+            usdVar: null,
+            nextEvent: null
+        };
+
+        const SUPABASE_URL = 'https://vlnzhrhzzhbzdvhmsuap.supabase.co'; 
+        const SUPABASE_KEY = 'sb_publishable_fmqGGaxEPBatRTMzL5sTnw_FWrgvqr6'; 
+        
+        let TENANT_CONFIG = {
+            neonColor: '#00ff88', 
+            logoSrc: './LOGO1.png',
+            qrData: 'mailto:contato@boonus.app.br', 
+            publiImages: [],
+            oportunidadesBanners: [],
+            oportunidadeTextoTitulo: '',
+            oportunidadeTextoCorpo: '',
+            oportunidadeTextoTempo: 13,
+            urlOpps: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQQea0VHfFg2M2BT0KdpN5uEnR_yIPpWD6ASnI8Zn4Ff_vVy0DoytjIh9ebHot-wWJeLoZ_eVg-L1YI/pub?gid=0&single=true&output=csv',
+            urlRadar: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQQea0VHfFg2M2BT0KdpN5uEnR_yIPpWD6ASnI8Zn4Ff_vVy0DoytjIh9ebHot-wWJeLoZ_eVg-L1YI/pub?gid=82167012&single=true&output=csv',
+            urlMacro: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRAOhT8trYO2BkjzBBZQsBdfuJSo5xA-3OljtFd9JkucbnDtC7J9komg3Glc0HlxUExTVqjapGeM3dY/pub?gid=327977986&single=true&output=csv',
+            urlContador: ''
+        };
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function buildOportunidadesQueue() {
+            const fila = [];
+            const banners = Array.isArray(TENANT_CONFIG.oportunidadesBanners) ? TENANT_CONFIG.oportunidadesBanners : [];
+
+            [1, 2, 3].forEach(slotNum => {
+                const item = banners.find(b => b && Number(b.slot) === slotNum && typeof b.url === 'string' && b.url.trim() !== '');
+                if (item) {
+                    const segs = Math.max(4, Math.min(120, parseInt(item.tempo, 10) || 13));
+                    fila.push({
+                        tipo: 'banner',
+                        slot: slotNum,
+                        url: item.url.trim(),
+                        durationMs: segs * 1000
+                    });
+                }
+            });
+
+            const tituloTxt = String(TENANT_CONFIG.oportunidadeTextoTitulo || '').trim();
+            if (tituloTxt !== '') {
+                const segsTxt = Math.max(4, Math.min(120, parseInt(TENANT_CONFIG.oportunidadeTextoTempo, 10) || 13));
+                fila.push({
+                    tipo: 'texto',
+                    titulo: tituloTxt,
+                    corpo: String(TENANT_CONFIG.oportunidadeTextoCorpo || '').trim(),
+                    durationMs: segsTxt * 1000
+                });
+            }
+
+            oppsQueue = fila;
+            if (oppsSlideIdx >= oppsQueue.length) {
+                oppsSlideIdx = 0;
+            }
+        }
+
+        function renderOportunidadeSlide(index) {
+            const container = document.getElementById('opps-container');
+            if (!container || oppsQueue.length === 0) return;
+
+            const safeIndex = ((index % oppsQueue.length) + oppsQueue.length) % oppsQueue.length;
+            const slide = oppsQueue[safeIndex];
+
+            const dotsHtml = oppsQueue.length > 1
+                ? `<div class="opps-dots">${oppsQueue.map((_, i) => `<span class="opps-dot ${i === safeIndex ? 'active' : ''}"></span>`).join('')}</div>`
+                : '';
+
+            if (slide.tipo === 'banner') {
+                const sep = slide.url.includes('?') ? '&' : '?';
+                container.className = 'opps-showcase';
+                container.innerHTML = `
+                    <div class="opps-banner-frame">
+                        <img src="${escapeHtml(slide.url)}${sep}v=${Date.now()}" alt="Oportunidade ${slide.slot}" onerror="handleOppsBannerError(${safeIndex})">
+                    </div>
+                    ${dotsHtml}
+                `;
+            } else {
+                container.className = 'opps-showcase';
+                container.innerHTML = `
+                    <div class="opps-text-card">
+                        <span class="opps-text-badge"><span class="material-symbols-outlined" style="font-size:17px; color:var(--neon-color);">campaign</span> DESTAQUE DO ESCRITÓRIO</span>
+                        <h3 class="opps-text-title">${escapeHtml(slide.titulo)}</h3>
+                        ${slide.corpo ? `<p class="opps-text-body">${escapeHtml(slide.corpo)}</p>` : ''}
+                    </div>
+                    ${dotsHtml}
+                `;
+            }
+        }
+
+        function handleOppsBannerError(failedIndex) {
+            oppsQueue.splice(failedIndex, 1);
+            if (oppsQueue.length === 0) {
+                clearTimeout(oppsSlideTimeout);
+                if (blocks[bIdx] === 'block-opps') {
+                    advanceImmediately();
+                }
+                return;
+            }
+            oppsSlideIdx = failedIndex % oppsQueue.length;
+            if (blocks[bIdx] === 'block-opps') {
+                runOportunidadesSequence(oppsSlideIdx);
+            }
+        }
+
+        function runOportunidadesSequence(startIndex) {
+            clearTimeout(oppsSlideTimeout);
+            clearTimeout(cycleTimeout);
+
+            if (oppsQueue.length === 0) {
+                if (hasLegacyCsvOpps) {
+                    const dur = 24000;
+                    startSceneProgress(dur);
+                    cycleTimeout = setTimeout(cycle, dur);
+                } else {
+                    advanceImmediately();
+                }
+                return;
+            }
+
+            const idxAtual = ((startIndex % oppsQueue.length) + oppsQueue.length) % oppsQueue.length;
+            const slideAtual = oppsQueue[idxAtual];
+            oppsSlideIdx = idxAtual;
+
+            renderOportunidadeSlide(idxAtual);
+            startSceneProgress(slideAtual.durationMs);
+
+            oppsSlideTimeout = setTimeout(() => {
+                if (isPaused || blocks[bIdx] !== 'block-opps') return;
+                if (idxAtual + 1 < oppsQueue.length) {
+                    runOportunidadesSequence(idxAtual + 1);
+                } else {
+                    oppsSlideIdx = 0;
+                    cycle();
+                }
+            }, slideAtual.durationMs);
+        }
+
+        function generateSparklineSvg(isUp) {
+            const color = isUp ? "var(--positive-color)" : "var(--negative-color)";
+            const fillId = isUp ? "gradUp" : "gradDown";
+            const linePath = isUp 
+                ? "M0,32 L15,18 L30,24 L55,10 L75,15 L100,2"
+                : "M0,6 L15,18 L30,12 L55,26 L75,18 L100,32";
+            const areaPath = linePath + " L100,40 L0,40 Z";
+            
+            return `<svg viewBox="0 0 100 40" width="100%" height="100%">
+                <defs>
+                    <linearGradient id="gradUp" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="var(--positive-color)" stop-opacity="0.32" />
+                        <stop offset="100%" stop-color="var(--positive-color)" stop-opacity="0.0" />
+                    </linearGradient>
+                    <linearGradient id="gradDown" x1="0%" y1="0%" x2="0%" y2="100%">
+                        <stop offset="0%" stop-color="var(--negative-color)" stop-opacity="0.32" />
+                        <stop offset="100%" stop-color="var(--negative-color)" stop-opacity="0.0" />
+                    </linearGradient>
+                </defs>
+                <path d="${areaPath}" fill="url(#${fillId})" />
+                <path d="${linePath}" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>`;
+        }
+
+        function formatVarBadge(val) {
+            if (val === null || val === undefined || isNaN(val)) return '---';
+            const sign = val >= 0 ? '▲' : '▼';
+            return `${sign} ${Math.abs(val).toFixed(2)}%`;
+        }
+
+        function formatClockByZone(now, timeZone, fallbackOffsetHours) {
+            try {
+                const formatted = now.toLocaleTimeString('pt-BR', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hour12: false,
+                    timeZone: timeZone
+                });
+                if (formatted && /^\d{2}:\d{2}:\d{2}$/.test(formatted)) {
+                    return formatted;
+                }
+            } catch (e) {}
+
+            const utcMs = now.getTime() + (now.getTimezoneOffset() * 60000);
+            const zonedDate = new Date(utcMs + (fallbackOffsetHours * 3600000));
+            const hh = String(zonedDate.getHours()).padStart(2, '0');
+            const mm = String(zonedDate.getMinutes()).padStart(2, '0');
+            const ss = String(zonedDate.getSeconds()).padStart(2, '0');
+            return `${hh}:${mm}:${ss}`;
+        }
+
+        function updateClocks() {
+            const now = new Date();
+            document.getElementById('br-time').innerText = formatClockByZone(now, 'America/Sao_Paulo', -3);
+            document.getElementById('ny-time').innerText = formatClockByZone(now, 'America/New_York', -5);
+            document.getElementById('ld-time').innerText = formatClockByZone(now, 'Europe/London', 0);
+            document.getElementById('tk-time').innerText = formatClockByZone(now, 'Asia/Tokyo', 9);
+        }
+        updateClocks();
+        setInterval(updateClocks, 1000);
+
+        function safeParseFloat(str) {
+            if (!str) return 0;
+            str = str.replace(/[^\d.,-]/g, ''); 
+            const lastComma = str.lastIndexOf(',');
+            const lastDot = str.lastIndexOf('.');
+            if (lastComma > lastDot) return parseFloat(str.replace(/\./g, '').replace(',', '.'));
+            else if (lastDot > lastComma) return parseFloat(str.replace(/,/g, ''));
+            else return parseFloat(str);
+        }
+
+        function parseCSV(text) {
+            const lines = text.split(/\r?\n/).filter(line => line.trim() !== "");
+            return lines.map(line => {
+                const cols = []; let current = ''; let inQuotes = false;
+                for (let char of line) {
+                    if (char === '"') inQuotes = !inQuotes;
+                    else if (char === ',' && !inQuotes) { cols.push(current); current = ''; } 
+                    else { current += char; }
+                }
+                cols.push(current);
+                return cols.map(val => val ? val.replace(/^"|"$/g, '').trim() : '');
+            });
+        }
+
+        function updateFullscreenButton() {
+            const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+            const btn = document.getElementById('fullscreen-toggle-btn');
+            const icon = document.getElementById('fs-icon');
+            if (!btn || !icon) return;
+
+            if (fsEl) {
+                btn.classList.add('active');
+                icon.textContent = 'fullscreen_exit';
+            } else {
+                btn.classList.remove('active');
+                icon.textContent = 'fullscreen';
+            }
+        }
+
+        function toggleFullScreen(e) {
+            if (e) e.stopPropagation();
+            const docEl = document.documentElement;
+            const requestFs = docEl.requestFullscreen || docEl.webkitRequestFullscreen || docEl.msRequestFullscreen;
+            const exitFs = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+            const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+
+            if (!fsEl && requestFs) {
+                requestFs.call(docEl).catch(() => {});
+            } else if (fsEl && exitFs) {
+                exitFs.call(document).catch(() => {});
+            }
+        }
+
+        function handleSidebarAction() {
+            if (window.innerWidth <= 680 && TENANT_CONFIG.qrData) {
+                window.open(TENANT_CONFIG.qrData, '_blank', 'noopener');
+            } else {
+                toggleFullScreen();
+            }
+        }
+
+        function applyContextualSidebar(blockId) {
+            const qrTextEl = document.getElementById('qr-sidebar-text');
+            const kickerEl = document.getElementById('qr-context-kicker');
+            if (!qrTextEl) return;
+
+            if (window.innerWidth <= 680) {
+                qrTextEl.innerHTML = 'DÚVIDAS? TOQUE AQUI E FALE<br>COM O ASSESSOR';
+                return;
+            }
+
+            const map = {
+                'block-pulse': { k: 'Visão Geral', t: 'QUER ANALISAR SUA<br>CARTEIRA HOJE?' },
+                'block-news': { k: 'Cenário & Notícias', t: 'IMPACTO NO SEU<br>PORTFÓLIO? FALE CONOSCO' },
+                'block-opps': { k: 'Oportunidades', t: 'SAIBA MAIS SOBRE ESSA<br>OPORTUNIDADE AGORA' },
+                'block-publi': { k: 'Atendimento', t: 'DÚVIDAS? ESCANEIE<br>FALE COM O ASSESSOR' },
+                'block-macro': { k: 'Juros & Índices', t: 'COMO POSICIONAR EM<br>RENDA FIXA E BOLSA?' },
+                'block-agenda': { k: 'Radar Econômico', t: 'PREPARE SUA CARTEIRA<br>PARA OS PRÓXIMOS DADOS' },
+                'block-coins': { k: 'Proteção Cambial', t: 'DÓLAR E CÂMBIO:<br>FALE COM O ASSESSOR' }
+            };
+            const ctx = map[blockId] || { k: 'Atendimento Direto', t: 'DÚVIDAS? ESCANEIE<br>FALE COM O ASSESSOR' };
+            if (kickerEl) kickerEl.textContent = ctx.k;
+            qrTextEl.innerHTML = ctx.t;
+        }
+
+        function updatePulseCard() {
+            const ibovLine = document.getElementById('pulse-ibov-line');
+            const usdLine = document.getElementById('pulse-usd-line');
+            const ibovVarEl = document.getElementById('pulse-ibov-var');
+            const sp500VarEl = document.getElementById('pulse-sp500-var');
+            const usdVarEl = document.getElementById('pulse-usd-var');
+
+            if (ibovLine) ibovLine.innerText = marketSnapshot.ibov ? `IBOV ${marketSnapshot.ibov}` : 'IBOV ---';
+            if (usdLine) usdLine.innerText = marketSnapshot.usd ? `DÓLAR ${marketSnapshot.usd}` : 'DÓLAR ---';
+            if (ibovVarEl) ibovVarEl.innerText = formatVarBadge(marketSnapshot.ibovVar);
+            if (sp500VarEl) {
+                const spBase = marketSnapshot.sp500 ? `${marketSnapshot.sp500} ` : '';
+                sp500VarEl.innerText = marketSnapshot.sp500Var !== null ? `${spBase}(${formatVarBadge(marketSnapshot.sp500Var)})` : '---';
+            }
+            if (usdVarEl) usdVarEl.innerText = formatVarBadge(marketSnapshot.usdVar);
+
+            const selicLine = document.getElementById('pulse-selic-line');
+            const mSelic = document.getElementById('pulse-macro-selic');
+            const mCdi = document.getElementById('pulse-macro-cdi');
+            const mIpca = document.getElementById('pulse-macro-ipca');
+
+            if (selicLine) selicLine.innerText = marketSnapshot.selic ? `SELIC ${marketSnapshot.selic}` : 'SELIC ---';
+            if (mSelic) mSelic.innerText = marketSnapshot.selic || '---';
+            if (mCdi) mCdi.innerText = marketSnapshot.cdi || '---';
+            if (mIpca) mIpca.innerText = marketSnapshot.ipca || '---';
+
+            const rTitle = document.getElementById('pulse-radar-title');
+            const rDesc = document.getElementById('pulse-radar-desc');
+            const rFoot = document.getElementById('pulse-radar-foot');
+            if (marketSnapshot.nextEvent) {
+                if (rTitle) rTitle.innerText = marketSnapshot.nextEvent.indicador;
+                if (rDesc) rDesc.innerText = `${marketSnapshot.nextEvent.dataHora}${marketSnapshot.nextEvent.projecao ? ' • Projeção: ' + marketSnapshot.nextEvent.projecao : ''}`;
+                if (rFoot) rFoot.innerText = `Relevância: ${marketSnapshot.nextEvent.impacto || 'Monitoramento'}`;
+            }
+        }
+
+        function startSceneProgress(durationMs) {
+            sceneStartTime = Date.now();
+            sceneDuration = durationMs;
+            const bar = document.getElementById('scene-progress-bar');
+            if (bar) bar.style.width = '0%';
+            if (progressInterval) clearInterval(progressInterval);
+            progressInterval = setInterval(() => {
+                if (isPaused) return;
+                const elapsed = Date.now() - sceneStartTime;
+                const pct = Math.min(100, (elapsed / sceneDuration) * 100);
+                if (bar) bar.style.width = pct + '%';
+            }, 250);
+        }
+
+        async function requestWakeLock() {
+            try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (err) {}
+        }
+
+        async function registrarAcessoFallback(supabaseClient, tenantParam) {
+            try {
+                if (window.__boonusTrackerLoaded) return;
+                const tipoDispositivo = window.innerWidth <= 680 ? 'Mobile' : (window.innerWidth <= 1024 ? 'Tablet' : 'TV');
+                await supabaseClient.from('corp_logs_acesso').insert([{
+                    projeto_id: 'tv',
+                    dispositivo: tipoDispositivo,
+                    pagina: window.location.pathname || '/tv',
+                    observacao: `Cliente: ${tenantParam}`
+                }]);
+            } catch (e) {}
+        }
+
+        async function loadTenantConfig() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const tenantParam = urlParams.get('cliente') ? urlParams.get('cliente').toLowerCase() : 'generic';
+            let supabaseClient = null;
+            
+            try {
+                if (typeof window.supabase === 'undefined') throw new Error("Supabase não carregado a tempo.");
+                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+                
+                const fetchPromise = supabaseClient.from('tv_escritorios').select('*').eq('slug', tenantParam).single();
+                const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout Supabase')), 4000));
+                
+                const response = await Promise.race([fetchPromise, timeoutPromise]);
+                if (response.error) throw response.error;
+                
+                if (response.data) {
+                    TENANT_CONFIG.neonColor = response.data.neon_color || TENANT_CONFIG.neonColor;
+                    if (response.data.logo_src && response.data.logo_src !== "logo.png") {
+                        TENANT_CONFIG.logoSrc = response.data.logo_src;
+                    }
+                    TENANT_CONFIG.qrData = response.data.qr_data || TENANT_CONFIG.qrData;
+                    TENANT_CONFIG.publiImages = Array.isArray(response.data.publi_images)
+                        ? response.data.publi_images.filter(item => typeof item === 'string' && item.trim() !== '')
+                        : [];
+
+                    TENANT_CONFIG.oportunidadesBanners = Array.isArray(response.data.oportunidades_banners)
+                        ? response.data.oportunidades_banners
+                        : [];
+                    TENANT_CONFIG.oportunidadeTextoTitulo = response.data.oportunidade_texto_titulo || '';
+                    TENANT_CONFIG.oportunidadeTextoCorpo = response.data.oportunidade_texto_corpo || '';
+                    TENANT_CONFIG.oportunidadeTextoTempo = parseInt(response.data.oportunidade_texto_tempo, 10) || 13;
+
+                    TENANT_CONFIG.urlOpps = response.data.url_opps || TENANT_CONFIG.urlOpps;
+                    TENANT_CONFIG.urlRadar = response.data.url_radar || TENANT_CONFIG.urlRadar;
+                    TENANT_CONFIG.urlMacro = response.data.url_macro || TENANT_CONFIG.urlMacro;
+                    TENANT_CONFIG.urlContador = response.data.url_contador || '';
+                }
+            } catch (err) {}
+
+            buildOportunidadesQueue();
+            document.documentElement.style.setProperty('--neon-color', TENANT_CONFIG.neonColor);
+            
+            if (TENANT_CONFIG.logoSrc) {
+                const logoEl = document.getElementById('header-logo');
+                logoEl.src = TENANT_CONFIG.logoSrc;
+                logoEl.style.display = 'block';
+            }
+            if (TENANT_CONFIG.qrData) {
+                const qrImg = document.getElementById('qr-sidebar-img');
+                qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(TENANT_CONFIG.qrData)}`;
+                qrImg.style.display = 'block';
+            }
+            applyContextualSidebar(blocks[bIdx]);
+            
+            if (TENANT_CONFIG.urlContador) {
+                try {
+                    const tipoDispositivo = window.innerWidth <= 680 ? 'Mobile' : (window.innerWidth <= 1024 ? 'Tablet' : 'TV');
+                    fetch(TENANT_CONFIG.urlContador, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dispositivo: tipoDispositivo, regiao: "Acesso TV" }) }).catch(() => {}); 
+                } catch(e) {}
+            }
+
+            if (supabaseClient) {
+                setTimeout(() => registrarAcessoFallback(supabaseClient, tenantParam), 2500);
+            }
+        }
+
+        function restoreLastSessionTicker() {
+            const tickerEl = document.getElementById('stock-ticker');
+            if (!tickerEl) return;
+            try {
+                const cachedRaw = localStorage.getItem('boonus_last_ticker_html');
+                if (cachedRaw) {
+                    const closedTag = `<span class="stock-item"><span class="ticker-badge">Último Pregão</span></span>`;
+                    tickerEl.innerHTML = closedTag + cachedRaw + closedTag + cachedRaw;
+                    return;
+                }
+            } catch (e) {}
+
+            const fallbackClosed = [
+                { s: 'VALE3', c: 0.85 }, { s: 'PETR4', c: 1.12 }, { s: 'ITUB4', c: 0.64 },
+                { s: 'BBDC4', c: -0.42 }, { s: 'WEGE3', c: 1.38 }, { s: 'BBAS3', c: 0.51 },
+                { s: 'B3SA3', c: -0.35 }, { s: 'RENT3', c: 0.92 }, { s: 'SUZB3', c: -0.28 },
+                { s: 'PRIO3', c: 1.45 }
+            ];
+            let html = `<span class="stock-item"><span class="ticker-badge">Último Pregão</span></span>`;
+            fallbackClosed.forEach(item => {
+                const isUp = item.c >= 0;
+                html += `<span class="stock-item">${item.s} <span class="${isUp ? 'up' : 'down'}">${isUp ? '▲' : '▼'} ${Math.abs(item.c).toFixed(2)}%</span></span>`;
+            });
+            tickerEl.innerHTML = html + html;
+        }
+
+        async function fetchBrapi() {
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 5000); 
+                const res = await fetch('https://brapi.dev/api/quote/list?sortBy=change&sortOrder=desc', { signal: controller.signal });
+                clearTimeout(timeoutId);
+                
+                if (!res.ok) throw new Error("Lim.");
+                const data = await res.json();
+                if (data && Array.isArray(data.stocks) && data.stocks.length > 0) {
+                    const actions = data.stocks.filter(s => /^[A-Z]{4}[3456]$/.test(s.stock) && typeof s.change === 'number' && !isNaN(s.change));
+                    if (actions.length > 0) {
+                        const hasLiveMovement = actions.some(s => Math.abs(s.change) > 0);
+                        let tickerHtml = '';
+                        actions.slice(0,10).forEach(s => {
+                            const isUp = s.change >= 0;
+                            tickerHtml += `<span class="stock-item">${s.stock} <span class="${isUp ? 'up' : 'down'}">${isUp ? '▲' : '▼'} ${Math.abs(s.change).toFixed(2)}%</span></span>`;
+                        });
+                        actions.slice(-10).reverse().forEach(s => {
+                            const isUp = s.change >= 0;
+                            tickerHtml += `<span class="stock-item">${s.stock} <span class="${isUp ? 'up' : 'down'}">${isUp ? '▲' : '▼'} ${Math.abs(s.change).toFixed(2)}%</span></span>`;
+                        });
+
+                        if (hasLiveMovement) {
+                            try { localStorage.setItem('boonus_last_ticker_html', tickerHtml); } catch (e) {}
+                            document.getElementById('stock-ticker').innerHTML = tickerHtml + tickerHtml;
+                            return;
+                        }
+                    }
+                }
+                restoreLastSessionTicker();
+            } catch(e) {
+                restoreLastSessionTicker();
+            }
+        }
+
+        async function fetchOpportunities() {
+            if (oppsQueue.length > 0) {
+                hasLegacyCsvOpps = false;
+                return;
+            }
+            if (!TENANT_CONFIG.urlOpps) {
+                hasLegacyCsvOpps = false;
+                return;
+            }
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 4000);
+                const response = await fetch(TENANT_CONFIG.urlOpps + '&t=' + new Date().getTime(), { signal: controller.signal });
+                clearTimeout(timeoutId);
+                if (!response.ok) return;
+                const data = parseCSV(await response.text()).slice(1);
+                const container = document.getElementById('opps-container');
+                container.className = 'opportunities-grid';
+                
+                let cardCount = 0;
+                let html = '<div class="card-column">';
+                
+                data.forEach((cols, idx) => {
+                    if (idx >= 6) return;
+                    if (cols.length >= 3 && (cols[0] || cols[1])) {
+                        if (cardCount === 3) html += '</div><div class="card-column">';
+                        const [classe, ativo, taxa, destaque, logoUrl] = cols;
+                        html += `<div class="dynamic-card high-impact">
+                            ${logoUrl ? `<img src="${logoUrl}" class="dynamic-card-logo" onerror="this.style.display='none'">` : ''}
+                            <div class="dynamic-card-body">
+                                <h3 class="dynamic-card-kicker">${classe}</h3>
+                                <div class="dynamic-card-title">${ativo}</div>
+                                <div class="dynamic-card-sub" style="color:var(--neon-color);">${taxa} <span style="color:#aaa;">${destaque || ''}</span></div>
+                            </div>
+                        </div>`;
+                        cardCount++;
+                    }
+                });
+                
+                if (cardCount > 0) {
+                    hasLegacyCsvOpps = true;
+                    container.innerHTML = html + '</div>';
+                } else {
+                    hasLegacyCsvOpps = false;
+                    container.innerHTML = '';
+                }
+            } catch (e) { }
+        }
+
+        async function fetchAgenda() {
+            if (!TENANT_CONFIG.urlRadar) return;
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 4000);
+                const response = await fetch(TENANT_CONFIG.urlRadar + '&t=' + new Date().getTime(), { signal: controller.signal });
+                clearTimeout(timeoutId);
+                if (!response.ok) return;
+                const data = parseCSV(await response.text()).slice(1);
+                const container = document.getElementById('agenda-container');
+                
+                let cardCount = 0;
+                let html = '<div class="card-column">';
+                let firstEvent = null;
+                
+                data.forEach((cols, idx) => {
+                    if (idx >= 6) return;
+                    if (cols.length >= 2 && (cols[0] || cols[1])) {
+                        if (cardCount === 3) html += '</div><div class="card-column">';
+                        const [dataHora, indicador, impacto, projecao] = cols;
+                        const isAlto = impacto && impacto.toUpperCase().includes('ALTO');
+                        const impColor = isAlto ? 'var(--neon-color)' : '#9aa3b2';
+                        const impStars = isAlto ? '★★★ ALTO IMPACTO' : '★★☆ MÉDIO';
+                        if (!firstEvent || (isAlto && !firstEvent.isAlto)) {
+                            firstEvent = { dataHora, indicador, impacto: isAlto ? 'Alto Impacto' : 'Médio Impacto', projecao, isAlto };
+                        }
+                        html += `<div class="dynamic-card ${isAlto ? 'high-impact' : ''}" style="border-left-color:${impColor};">
+                            <div class="dynamic-card-body">
+                                <h3 class="dynamic-card-kicker">${dataHora}</h3>
+                                <div class="dynamic-card-title" style="font-size:clamp(1.15rem, 1.8vw, 1.55rem); line-height:1.2;">${indicador}</div>
+                                <div class="dynamic-card-sub" style="color:${impColor};">${impStars} <span style="color:#aaa;">${projecao ? projecao : ''}</span></div>
+                            </div>
+                        </div>`;
+                        cardCount++;
+                    }
+                });
+                
+                if (cardCount > 0) {
+                    container.innerHTML = html + '</div>';
+                    marketSnapshot.nextEvent = firstEvent;
+                    updatePulseCard();
+                } else {
+                    container.innerHTML = '';
+                }
+            } catch (e) { }
+        }
+
+        async function fetchMacro() {
+            if (!TENANT_CONFIG.urlMacro) return;
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 4000);
+                const response = await fetch(TENANT_CONFIG.urlMacro + '&t=' + new Date().getTime(), { signal: controller.signal });
+                clearTimeout(timeoutId);
+                if (!response.ok) return;
+                const data = parseCSV(await response.text());
+                
+                document.getElementById('selic-spark').innerHTML = generateSparklineSvg(true);
+                document.getElementById('ipca-spark').innerHTML = generateSparklineSvg(true);
+                document.getElementById('cdi-spark').innerHTML = generateSparklineSvg(true);
+
+                data.forEach(cols => {
+                    if (cols.length >= 2) {
+                        const indice = cols[0].toUpperCase().trim();
+                        const price = safeParseFloat(cols[1]);
+                        let variation = cols.length >= 3 ? safeParseFloat(cols[2]) : 0;
+                        let valId = ''; let varId = ''; let isPercentOnly = false;
+                        let cardId = ''; let sparkId = '';
+                        
+                        if (indice.includes('IBOV')) { valId = 'ibov-val'; varId = 'ibov-var'; cardId = 'card-ibov'; sparkId = 'ibov-spark'; }
+                        else if (indice.includes('S&P') || indice.includes('INX')) { valId = 'sp500-val'; varId = 'sp500-var'; cardId = 'card-sp500'; sparkId = 'sp500-spark'; }
+                        else if (indice.includes('NASDAQ') || indice.includes('IXIC')) { valId = 'nasdaq-val'; varId = 'nasdaq-var'; cardId = 'card-nasdaq'; sparkId = 'nasdaq-spark'; }
+                        else if (indice.includes('SELIC')) { valId = 'selic-val'; isPercentOnly = true; }
+                        else if (indice.includes('IPCA')) { valId = 'ipca-val'; isPercentOnly = true; }
+                        else if (indice.includes('CDI')) { valId = 'cdi-val'; isPercentOnly = true; }
+                        
+                        if (valId && !isNaN(price) && price > 0) {
+                            const formatted = price.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                            if (isPercentOnly) { 
+                                document.getElementById(valId).innerText = formatted + '%';
+                                if (valId === 'selic-val') marketSnapshot.selic = formatted + '%';
+                                if (valId === 'ipca-val') marketSnapshot.ipca = formatted + '%';
+                                if (valId === 'cdi-val') marketSnapshot.cdi = formatted + '%';
+                            } 
+                            else {
+                                document.getElementById(valId).innerText = formatted;
+                                if (valId === 'ibov-val') { marketSnapshot.ibov = formatted; marketSnapshot.ibovVar = variation; }
+                                if (valId === 'sp500-val') { marketSnapshot.sp500 = formatted; marketSnapshot.sp500Var = variation; }
+
+                                const varEl = document.getElementById(varId);
+                                const cardEl = document.getElementById(cardId);
+                                const sparkEl = document.getElementById(sparkId);
+
+                                if(varEl) { 
+                                    const isUp = variation >= 0; 
+                                    varEl.innerText = (isUp ? '▲ ' : '▼ ') + Math.abs(variation).toFixed(2) + '%'; 
+                                    
+                                    if(cardEl) {
+                                        cardEl.classList.remove('falling', 'highlight-up');
+                                        if (isUp) {
+                                            if (variation >= 0.8) cardEl.classList.add('highlight-up');
+                                            varEl.className = "badge-pill badge-up";
+                                        } else {
+                                            cardEl.classList.add('falling');
+                                            varEl.className = "badge-pill";
+                                        }
+                                    }
+                                    if(sparkEl) sparkEl.innerHTML = generateSparklineSvg(isUp);
+                                }
+                            }
+                        }
+                    }
+                });
+                updatePulseCard();
+            } catch (e) { }
+        }
+
+        async function fetchAwesome() {
+            try {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 4000);
+                const r = await fetch('https://economia.awesomeapi.com.br/last/USD-BRL,EUR-BRL,JPY-BRL,GBP-BRL,CNY-BRL,CHF-BRL', { signal: controller.signal });
+                clearTimeout(timeoutId);
+                if (!r.ok) return;
+                const dB = await r.json();
+                
+                const updateC = (id, cur) => {
+                    const valFmt = 'R$ ' + parseFloat(cur.bid).toFixed(2);
+                    document.getElementById(`${id}-val`).innerText = valFmt;
+                    const pct = parseFloat(cur.pctChange);
+                    if (id === 'usd') {
+                        marketSnapshot.usd = valFmt;
+                        marketSnapshot.usdVar = pct;
+                    }
+                    const varEl = document.getElementById(`${id}-var`);
+                    const cardEl = document.getElementById(`card-${id}`);
+                    const sparkEl = document.getElementById(`${id}-spark`);
+
+                    const isUp = pct >= 0;
+                    varEl.innerText = (isUp ? '▲ ' : '▼ ') + Math.abs(pct).toFixed(2) + '%';
+                    
+                    if(cardEl) {
+                        cardEl.classList.remove('falling', 'highlight-up');
+                        if (isUp) {
+                            if (pct >= 0.8) cardEl.classList.add('highlight-up');
+                            varEl.className = "badge-pill badge-up";
+                        } else {
+                            cardEl.classList.add('falling');
+                            varEl.className = "badge-pill";
+                        }
+                    }
+                    if(sparkEl) sparkEl.innerHTML = generateSparklineSvg(isUp);
+                };
+                if(dB.USDBRL) updateC('usd', dB.USDBRL); 
+                if(dB.EURBRL) updateC('eur', dB.EURBRL); 
+                if(dB.JPYBRL) updateC('jpy', dB.JPYBRL); 
+                if(dB.GBPBRL) updateC('gbp', dB.GBPBRL);
+                if(dB.CNYBRL) updateC('cny', dB.CNYBRL); 
+                if(dB.CHFBRL) updateC('chf', dB.CHFBRL);
+                updatePulseCard();
+            } catch(e) {}
+        }
+
+        function classifyNewsTopic(title) {
+            const t = (title || '').toLowerCase();
+            if (t.includes('selic') || t.includes('copom') || t.includes('juros') || t.includes('ipca') || t.includes('inflação') || t.includes('bc') || t.includes('banco central')) {
+                return {
+                    topic: 'Juros & Política Monetária',
+                    takeaway: 'Impacto direto na rentabilidade de títulos pós-fixados, prefixados e atrelados à inflação.'
+                };
+            }
+            if (t.includes('dólar') || t.includes('câmbio') || t.includes('fed') || t.includes('eua') || t.includes('trump') || t.includes('china') || t.includes('euro')) {
+                return {
+                    topic: 'Câmbio & Cenário Global',
+                    takeaway: 'Movimentos externos influenciam a cotação do dólar e estratégias de diversificação internacional.'
+                };
+            }
+            if (t.includes('ibovespa') || t.includes('bolsa') || t.includes('ações') || t.includes('petrobras') || t.includes('vale') || t.includes('lucro') || t.includes('dividendo')) {
+                return {
+                    topic: 'Bolsa & Empresas',
+                    takeaway: 'Acompanhe os setores e companhias que ditam o ritmo do mercado acionário.'
+                };
+            }
+            return {
+                topic: 'Radar de Mercado',
+                takeaway: 'Fato relevante acompanhado pelas principais mesas e veículos financeiros do país.'
+            };
+        }
+
+        function renderNewsSlide(item) {
+            if (!item) return;
+            const titleEl = document.getElementById('news-title');
+            const sourceEl = document.getElementById('news-source');
+            const topicEl = document.getElementById('news-topic-badge');
+            const takeawayEl = document.getElementById('news-takeaway');
+            const img = document.getElementById('news-img');
+
+            const meta = classifyNewsTopic(item.title);
+            titleEl.classList.remove("news-wait-text");
+            sourceEl.innerText = "FONTE: " + item.sourceName;
+            if (topicEl) topicEl.innerText = meta.topic;
+            titleEl.innerText = item.title;
+            if (takeawayEl) takeawayEl.innerText = meta.takeaway;
+
+            if (item.thumbnail && !item.thumbnail.includes('transparent')) {
+                img.src = item.thumbnail;
+                img.style.display = 'block';
+            } else {
+                img.style.display = 'none';
+            }
+        }
+
+        function interleaveByAgency(items) {
+            const byAgency = {};
+            items.forEach(item => {
+                if (!byAgency[item.sourceName]) byAgency[item.sourceName] = [];
+                byAgency[item.sourceName].push(item);
+            });
+
+            const agencies = Object.keys(byAgency);
+            agencies.forEach(ag => {
+                byAgency[ag].sort((a, b) => (b.pubDate || 0) - (a.pubDate || 0));
+            });
+
+            const interleaved = [];
+            let added = true;
+            let round = 0;
+            while (added && interleaved.length < 40) {
+                added = false;
+                for (const ag of agencies) {
+                    if (byAgency[ag][round]) {
+                        interleaved.push(byAgency[ag][round]);
+                        added = true;
+                    }
+                }
+                round++;
+            }
+            return interleaved;
+        }
+
+        async function fetchSingleFeed(f) {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 4500);
+            try {
+                const r = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(f.u)}`, { signal: controller.signal });
+                clearTimeout(timeoutId);
+                if (!r.ok) return [];
+                const data = await r.json();
+                if (!data || !Array.isArray(data.items)) return [];
+
+                const parsed = [];
+                data.items.forEach(item => {
+                    let thumb = item.thumbnail || "";
+                    if (!thumb && item.enclosure && item.enclosure.link) thumb = item.enclosure.link;
+                    if (!thumb && item.content) {
+                        const imgMatch = item.content.match(/src="([^"]+)"/);
+                        if (imgMatch) thumb = imgMatch[1];
+                    }
+                    if (!thumb && item.description) {
+                        const imgMatch = item.description.match(/src="([^"]+)"/);
+                        if (imgMatch) thumb = imgMatch[1];
+                    }
+
+                    const cleanTitle = (item.title || '').replace(/<[^>]*>?/gm, '').trim();
+                    if (cleanTitle) {
+                        parsed.push({
+                            title: cleanTitle,
+                            thumbnail: thumb,
+                            sourceName: f.n,
+                            pubDate: item.pubDate ? new Date(item.pubDate).getTime() : Date.now()
+                        });
+                    }
+                });
+                return parsed;
+            } catch (e) {
+                clearTimeout(timeoutId);
+                return [];
+            }
+        }
+
+        async function fetchNews() {
+            const feeds = [
+                {n: "InfoMoney", u: "https://www.infomoney.com.br/feed/"},
+                {n: "Valor Econômico", u: "https://valor.globo.com/rss/valor/"},
+                {n: "InvestNews", u: "https://investnews.com.br/feed/"},
+                {n: "Investing.com", u: "https://br.investing.com/rss/news_25.rss"}
+            ];
+            
+            let collectedItems = [];
+
+            const feedPromises = feeds.map(f =>
+                fetchSingleFeed(f).then(items => {
+                    if (items.length > 0) {
+                        collectedItems = collectedItems.concat(items);
+                        const uniqueNow = Array.from(new Map(collectedItems.map(it => [it.title, it])).values());
+                        newsList = interleaveByAgency(uniqueNow);
+
+                        const titleEl = document.getElementById('news-title');
+                        if (titleEl && titleEl.classList.contains("news-wait-text") && newsList.length > 0) {
+                            renderNewsSlide(newsList[0]);
+                            newsIdx = newsList.length > 1 ? 1 : 0;
+                        }
+                    }
+                    return items;
+                })
+            );
+
+            await Promise.allSettled(feedPromises);
+
+            if (collectedItems.length === 0) {
+                try {
+                    const controller = new AbortController();
+                    const timeoutId = setTimeout(() => controller.abort(), 4500);
+                    const r = await fetch('https://servicodados.ibge.gov.br/api/v3/noticias/?qtd=10', { signal: controller.signal });
+                    clearTimeout(timeoutId);
+                    if (r.ok) {
+                        const data = await r.json();
+                        data.items.forEach(item => {
+                            let thumb = "";
+                            try { thumb = "https://agenciadenoticias.ibge.gov.br/" + JSON.parse(item.imagens).image_intro; } catch(e){}
+                            collectedItems.push({ title: item.titulo, thumbnail: thumb, sourceName: "Agência IBGE", pubDate: Date.now() });
+                        });
+                    }
+                } catch(e) {}
+            }
+
+            if (collectedItems.length > 0) {
+                const uniqueNews = Array.from(new Map(collectedItems.map(item => [item.title, item])).values());
+                newsList = interleaveByAgency(uniqueNews);
+                if (newsIdx >= newsList.length) newsIdx = 0;
+
+                const titleEl = document.getElementById('news-title');
+                if (titleEl && titleEl.classList.contains("news-wait-text")) {
+                    renderNewsSlide(newsList[0]);
+                    newsIdx = newsList.length > 1 ? 1 : 0;
+                }
+            }
+        }
+        
+        function hasContent(blockId) {
+            if (blockId === 'block-pulse') return true;
+            if (blockId === 'block-macro') return true;
+            if (blockId === 'block-coins') return true;
+            if (blockId === 'block-news') return newsList.length > 0;
+            if (blockId === 'block-opps') {
+                return oppsQueue.length > 0 || hasLegacyCsvOpps;
+            }
+            if (blockId === 'block-publi') {
+                return Array.isArray(TENANT_CONFIG.publiImages) && TENANT_CONFIG.publiImages.length > 0;
+            }
+            if (blockId === 'block-agenda') {
+                const agenda = document.getElementById('agenda-container');
+                return agenda && agenda.querySelector('.dynamic-card') !== null;
+            }
+            return false;
+        }
+
+        function getBlockDuration(blockId) {
+            if (blockId === 'block-news') return 45000;
+            if (blockId === 'block-pulse') return 18000;
+            return 24000;
+        }
+
+        function activateScene(targetId) {
+            clearTimeout(oppsSlideTimeout);
+            clearTimeout(cycleTimeout);
+
+            const safeId = hasContent(targetId) ? targetId : 'block-pulse';
+            const targetIdx = blocks.indexOf(safeId);
+            if (targetIdx !== -1) bIdx = targetIdx;
+
+            if (safeId === 'block-pulse') {
+                updatePulseCard();
+            }
+
+            if (safeId === 'block-publi') {
+                const imgPubli = document.getElementById('publi-img');
+                const vidPubli = document.getElementById('publi-vid');
+                const currentMedia = TENANT_CONFIG.publiImages[pIdx];
+                if (!currentMedia) {
+                    advanceImmediately();
+                    return;
+                }
+                pIdx = (pIdx + 1) % TENANT_CONFIG.publiImages.length;
+
+                if (currentMedia.toLowerCase().endsWith('.mp4')) {
+                    imgPubli.style.display = 'none';
+                    vidPubli.style.display = 'block';
+                    vidPubli.src = currentMedia;
+                    vidPubli.load();
+                    const playPromise = vidPubli.play();
+                    if (playPromise !== undefined) {
+                        playPromise.catch(() => advanceImmediately());
+                    }
+                } else {
+                    vidPubli.pause();
+                    vidPubli.removeAttribute('src');
+                    vidPubli.style.display = 'none';
+                    imgPubli.style.display = 'block';
+                    imgPubli.src = currentMedia + (currentMedia.includes('?') ? '&' : '?') + 'v=' + Date.now();
+                }
+            } else {
+                const vid = document.getElementById('publi-vid');
+                if (vid && vid.src) {
+                    vid.pause();
+                    vid.removeAttribute('src');
+                    vid.load();
+                }
+            }
+
+            if (safeId === 'block-news' && newsList.length > 0) {
+                renderNewsSlide(newsList[newsIdx]);
+                newsIdx = (newsIdx + 1) % newsList.length;
+            }
+
+            blocks.forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (id === safeId) {
+                    el.style.display = 'flex';
+                    el.scrollTop = 0;
+                    requestAnimationFrame(() => {
+                        el.style.opacity = 1;
+                    });
+                } else {
+                    el.style.opacity = 0;
+                    el.style.display = 'none';
+                }
+            });
+
+            applyContextualSidebar(safeId);
+
+            if (safeId === 'block-opps') {
+                runOportunidadesSequence(0);
+                return;
+            }
+
+            const duration = getBlockDuration(safeId);
+            startSceneProgress(duration);
+            cycleTimeout = setTimeout(cycle, duration);
+        }
+
+        function advanceImmediately() {
+            clearTimeout(oppsSlideTimeout);
+            clearTimeout(cycleTimeout);
+            let nextIdx = bIdx;
+            for (let i = 1; i <= blocks.length; i++) {
+                const candidate = (bIdx + i) % blocks.length;
+                if (blocks[candidate] !== 'block-publi' && hasContent(blocks[candidate])) {
+                    nextIdx = candidate;
+                    break;
+                }
+            }
+            activateScene(blocks[nextIdx]);
+        }
+
+        function cycle() {
+            clearTimeout(oppsSlideTimeout);
+            clearTimeout(cycleTimeout);
+            try {
+                if (bIdx === blocks.length - 1 && shouldRefresh) {
+                    window.location.reload();
+                    return;
+                }
+
+                let nextIdx = 0;
+                for (let i = 1; i <= blocks.length; i++) {
+                    const candidate = (bIdx + i) % blocks.length;
+                    if (hasContent(blocks[candidate])) {
+                        nextIdx = candidate;
+                        break;
+                    }
+                }
+
+                activateScene(blocks[nextIdx]);
+            } catch (e) {
+                activateScene('block-pulse');
+            }
+        }
+
+        function toggleRotation(e) {
+            const pauseIndicator = document.getElementById('pause-indicator');
+            if (isPaused) {
+                isPaused = false; pauseIndicator.style.display = 'none';
+                clearTimeout(pauseTimeout); clearTimeout(cycleTimeout); clearTimeout(oppsSlideTimeout);
+                if (blocks[bIdx] === 'block-opps' && oppsQueue.length > 0) {
+                    runOportunidadesSequence(oppsSlideIdx);
+                } else {
+                    startSceneProgress(5000);
+                    cycleTimeout = setTimeout(cycle, 5000);
+                }
+            } else {
+                isPaused = true; clearTimeout(cycleTimeout); clearTimeout(pauseTimeout); clearTimeout(oppsSlideTimeout);
+                pauseIndicator.style.display = 'block';
+                pauseTimeout = setTimeout(() => { isPaused = false; pauseIndicator.style.display = 'none'; cycle(); }, 120000); 
+            }
+        }
+
+        function initApp() {
+            try {
+                document.getElementById('interactive-area').addEventListener('click', function(e) {
+                    if (e.target.closest('.sidebar-qr') === null && e.target.closest('#fullscreen-toggle-btn') === null) {
+                        toggleRotation(e);
+                    }
+                });
+                document.getElementById('publi-vid').addEventListener('error', function() {
+                    if (blocks[bIdx] === 'block-publi') advanceImmediately();
+                });
+                document.getElementById('publi-img').addEventListener('error', function() {
+                    if (blocks[bIdx] === 'block-publi') advanceImmediately();
+                });
+
+                document.addEventListener('fullscreenchange', updateFullscreenButton);
+                document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
+                window.addEventListener('resize', () => applyContextualSidebar(blocks[bIdx]));
+                
+                requestWakeLock();
+                document.addEventListener('click', function() { if (!wakeLock) requestWakeLock(); }, { once: true });
+                document.addEventListener('visibilitychange', function() { if (wakeLock !== null && document.visibilityState === 'visible') requestWakeLock(); });
+
+                setTimeout(() => {
+                    shouldRefresh = true;
+                }, 3 * 60 * 60 * 1000);
+
+                restoreLastSessionTicker();
+                loadTenantConfig().then(() => {
+                    fetchOpportunities();
+                });
+                
+                fetchMacro(); 
+                fetchBrapi(); 
+                fetchAwesome(); 
+                fetchAgenda(); 
+                
+                fetchNews().then(() => {
+                    if (newsList.length === 0) {
+                        document.getElementById('news-title').innerText = "Mantendo você informado sobre as movimentações globais.";
+                        document.getElementById('news-source').innerText = "BOONUS INVEST";
+                        document.getElementById('news-title').classList.remove("news-wait-text");
+                    }
+                });
+
+                setInterval(() => {
+                    loadTenantConfig().then(() => fetchOpportunities());
+                }, 300000);
+                setInterval(fetchMacro, 300000);         
+                setInterval(fetchBrapi, 300000);         
+                setInterval(fetchAwesome, 60000);        
+                setInterval(fetchAgenda, 300000);         
+                setInterval(fetchNews, 1200000);          
+
+                setInterval(() => {
+                    if (!isPaused && newsList.length > 0 && blocks[bIdx] === 'block-news') {
+                        renderNewsSlide(newsList[newsIdx]);
+                        newsIdx = (newsIdx + 1) % newsList.length;
+                    }
+                }, 14000);
+
+                activateScene('block-pulse');
+
+            } catch (error) {
+                console.error("Erro no InitApp:", error);
+            }
+        }
+
+        if (document.readyState === 'loading') { 
+            document.addEventListener('DOMContentLoaded', initApp); 
+        } else { 
+            initApp(); 
+        }
+
+    </script>
+    <script src="https://boonus.app.br/boonus-tracker.js" defer onload="window.__boonusTrackerLoaded = true;"></script>
+</body>
+</html>
