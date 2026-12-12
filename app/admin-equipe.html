@@ -76,6 +76,18 @@
             border: 1px solid var(--border); background: #0a0a0a; color: #fff; font-size: 0.95rem;
         }
 
+        .logo-help-box {
+            background: #0d100f;
+            border-left: 3px solid var(--neon-color);
+            border-radius: 6px;
+            padding: 8px 11px;
+            font-size: 0.75rem;
+            color: #b4bcc8;
+            line-height: 1.45;
+            margin-top: 6px;
+        }
+        .logo-help-box strong { color: #fff; }
+
         .btn-primary {
             padding: 11px 16px; background: var(--neon-color); color: #000;
             border: none; border-radius: 8px; font-weight: bold; font-size: 0.85rem;
@@ -222,12 +234,16 @@
                         <input type="text" id="novo-escritorio-doc" placeholder="Ex: 00.000.000/0001-00">
                     </div>
                     <div class="input-group">
-                        <label>URL da Logo na TV (Opcional)</label>
-                        <input type="url" id="novo-escritorio-logo" placeholder="https://.../logo-escritorio.png">
+                        <label>Logo na TV (Upload ou URL — Opcional)</label>
+                        <input type="file" id="novo-escritorio-logo-file" accept="image/png,image/jpeg,image/webp" style="margin-bottom: 8px; font-size: 0.82rem;">
+                        <input type="url" id="novo-escritorio-logo" placeholder="Ou cole uma URL https://.../logo.png (vazio = padrão Boonus)">
+                        <div class="logo-help-box">
+                            <strong>Guia da Logo na TV:</strong> Formatos <strong>PNG</strong> (recomendado c/ fundo transparente), <strong>JPG</strong> ou <strong>WEBP</strong> &bull; Máx. <strong>500 KB</strong> &bull; Ideal até <strong>150 KB</strong> (~320&times;80 px, horizontal) para evitar lentidão na TV.
+                        </div>
                     </div>
                     <div class="input-group">
-                        <label>Link / Contato do QR Code na TV (Opcional)</label>
-                        <input type="text" id="novo-escritorio-qr" placeholder="https://wa.me/5521... ou mailto:contato@...">
+                        <label>Contato do QR Code na TV (E-mail, WhatsApp ou Site)</label>
+                        <input type="text" id="novo-escritorio-qr" placeholder="Ex: contato@escritorio.com.br ou (21) 99999-9999">
                     </div>
                     <button class="btn-secondary" style="width: 100%;" onclick="criarNovoEscritorio()">+ Adicionar Escritório &amp; Ativar TV</button>
                 </div>
@@ -238,7 +254,7 @@
             <div class="toolbar">
                 <h2 class="section-title" style="margin: 0; border: none; padding: 0;">3. Usuários Cadastrados</h2>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                    <button class="btn-secondary" onclick="abrirModalEnviarConvite()">✉️ Enviar Convite</button>
+                    <button class="btn-secondary" onclick="abrirModalEnviarConvite()">&#9993;&#65039; Enviar Convite</button>
                     <button class="btn-primary" onclick="abrirModalNovoUsuario()">+ Cadastrar Membro</button>
                 </div>
             </div>
@@ -314,6 +330,10 @@
     <script>
         const SUPABASE_URL = 'https://vlnzhrhzzhbzdvhmsuap.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_fmqGGaxEPBatRTMzL5sTnw_FWrgvqr6';
+        const BUCKET_MIDIA = 'midia_escritorios';
+        const MAX_LOGO_BYTES = 500 * 1024;
+        const TIPOS_LOGO_PERMITIDOS = ['image/png', 'image/jpeg', 'image/webp'];
+
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
         let userAuthId = null;
@@ -358,6 +378,78 @@
             return `https://boonus.app.br/tv?cliente=${encodeURIComponent(slugLimpo)}`;
         }
 
+        function limparContatoParaEdicao(valorSalvo) {
+            const raw = String(valorSalvo || '').trim();
+            if (!raw) return '';
+            if (raw.toLowerCase().startsWith('mailto:')) {
+                return raw.slice(7).trim();
+            }
+            if (raw.toLowerCase().startsWith('tel:')) {
+                return raw.slice(4).trim();
+            }
+            const waMatch = raw.match(/wa\.me\/(\d+)/i);
+            if (waMatch && waMatch[1]) {
+                const digits = waMatch[1].startsWith('55') && waMatch[1].length > 11
+                    ? waMatch[1].slice(2)
+                    : waMatch[1];
+                return digits;
+            }
+            return raw;
+        }
+
+        function normalizarContatoQr(valorDigitado) {
+            const limpo = String(valorDigitado || '').trim();
+            if (!limpo) return 'mailto:contato@boonus.app.br';
+
+            if (/^mailto:/i.test(limpo) || /^https?:\/\//i.test(limpo) || /^tel:/i.test(limpo)) {
+                return limpo;
+            }
+
+            if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(limpo)) {
+                return `mailto:${limpo.toLowerCase()}`;
+            }
+
+            const digitos = limpo.replace(/\D/g, '');
+            if (digitos.length >= 10 && digitos.length <= 13 && !limpo.includes('.')) {
+                const comDdi = digitos.startsWith('55') && digitos.length >= 12 ? digitos : `55${digitos}`;
+                return `https://wa.me/${comDdi}`;
+            }
+
+            return `https://${limpo}`;
+        }
+
+        function validarArquivoLogo(file) {
+            if (!file) return null;
+            if (!TIPOS_LOGO_PERMITIDOS.includes(file.type)) {
+                return 'Formato inválido. Use PNG (recomendado c/ fundo transparente), JPG/JPEG ou WEBP.';
+            }
+            if (file.size > MAX_LOGO_BYTES) {
+                const kb = (file.size / 1024).toFixed(0);
+                return `Arquivo muito grande (${kb} KB). O limite máximo é 500 KB (ideal até 150 KB) para não deixar a TV lenta.`;
+            }
+            return null;
+        }
+
+        async function fazerUploadLogoStorage(chavePasta, file) {
+            const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
+            const caminho = `logos/${chavePasta}/logo_${Date.now()}.${ext}`;
+
+            const { error: uploadError } = await supabaseClient.storage
+                .from(BUCKET_MIDIA)
+                .upload(caminho, file, {
+                    contentType: file.type,
+                    upsert: false
+                });
+
+            if (uploadError) throw uploadError;
+
+            const { data: pubData } = supabaseClient.storage
+                .from(BUCKET_MIDIA)
+                .getPublicUrl(caminho);
+
+            return (pubData && pubData.publicUrl) ? pubData.publicUrl : './LOGO1.png';
+        }
+
         async function copiarLinkTv(url) {
             try {
                 await navigator.clipboard.writeText(url);
@@ -393,7 +485,7 @@
                 : (existente.logo_src || './LOGO1.png');
 
             const qrData = opcoes.qr_data !== undefined
-                ? (opcoes.qr_data || 'mailto:contato@boonus.app.br')
+                ? normalizarContatoQr(opcoes.qr_data)
                 : (existente.qr_data || 'mailto:contato@boonus.app.br');
 
             const neonColor = opcoes.neon_color !== undefined
@@ -638,7 +730,6 @@
                 (tvs || []).forEach(t => { tvConfigsMap[t.slug] = t; });
             }
 
-            // Garante sincronização automática para escritórios que ainda não tinham registro na tv_escritorios
             for (const esc of escritoriosCache) {
                 if (!tvConfigsMap[esc.slug]) {
                     await sincronizarTvComEscritorio(esc);
@@ -704,15 +795,15 @@
                             <div>
                                 <strong style="color:#fff;">${esc.nome}</strong>
                                 <span style="color:#888; font-size:0.75rem; margin-left:6px;">${esc.ativo === false ? '(Inativo)' : '(Ativo)'}</span>
-                                <span style="color:${temLogoCustom ? '#00ff88' : '#888'}; font-size:0.72rem; margin-left:8px;">${temLogoCustom ? '• Logo TV personalizada' : '• Logo TV padrão'}</span>
+                                <span style="color:${temLogoCustom ? '#00ff88' : '#888'}; font-size:0.72rem; margin-left:8px;">${temLogoCustom ? '• Logo TV personalizada' : '• Logo TV padrão Boonus'}</span>
                             </div>
-                            <button class="btn-edit" style="padding:4px 9px; font-size:0.74rem;" onclick="editarEscritorio('${esc.id}')">⚙️ Editar / TV</button>
+                            <button class="btn-edit" style="padding:4px 9px; font-size:0.74rem;" onclick="editarEscritorio('${esc.id}')">&#9881;&#65039; Editar / TV</button>
                         </div>
                         <div class="escritorio-tv-bar">
                             <span class="escritorio-tv-url">${urlTv}</span>
                             <div style="display:flex; gap:6px;">
                                 <button type="button" class="btn-tv-link" onclick="copiarLinkTv('${urlTv}')">Copiar Link TV</button>
-                                <a href="${urlTv}" target="_blank" rel="noopener" class="btn-tv-link">📺 Abrir TV</a>
+                                <a href="${urlTv}" target="_blank" rel="noopener" class="btn-tv-link">&#128250; Abrir TV</a>
                             </div>
                         </div>
                     </div>
@@ -725,17 +816,43 @@
             }
         }
 
+        async function salvarEscritorioComFallback(payload, idExistente = null) {
+            let tentativa = idExistente
+                ? await supabaseClient.from('ES_escritorios').update(payload).eq('id', idExistente).select()
+                : await supabaseClient.from('ES_escritorios').insert([payload]).select();
+
+            if (tentativa.error && String(tentativa.error.message || '').includes('documento')) {
+                const payloadSemDoc = { ...payload };
+                delete payloadSemDoc.documento;
+                tentativa = idExistente
+                    ? await supabaseClient.from('ES_escritorios').update(payloadSemDoc).eq('id', idExistente).select()
+                    : await supabaseClient.from('ES_escritorios').insert([payloadSemDoc]).select();
+            }
+
+            return tentativa;
+        }
+
         async function criarNovoEscritorio() {
             if (!ehMasterOuExecutivo()) return;
 
             const nome = document.getElementById('novo-escritorio-nome').value.trim();
             const doc = document.getElementById('novo-escritorio-doc').value.trim();
-            const logoUrl = document.getElementById('novo-escritorio-logo').value.trim();
-            const qrData = document.getElementById('novo-escritorio-qr').value.trim();
+            const fileInput = document.getElementById('novo-escritorio-logo-file');
+            const arquivoLogo = fileInput && fileInput.files ? fileInput.files[0] : null;
+            const logoUrlInput = document.getElementById('novo-escritorio-logo').value.trim();
+            const qrInput = document.getElementById('novo-escritorio-qr').value.trim();
 
             if (!nome) {
                 Swal.fire('Atenção', 'Informe o nome do novo escritório.', 'warning');
                 return;
+            }
+
+            if (arquivoLogo) {
+                const erroLogo = validarArquivoLogo(arquivoLogo);
+                if (erroLogo) {
+                    Swal.fire('Logo fora do padrão', erroLogo, 'warning');
+                    return;
+                }
             }
 
             mostrarLoader();
@@ -745,16 +862,13 @@
                     slugBase = `${slugBase}-${Date.now().toString().slice(-3)}`;
                 }
 
-                const { data: novoEsc, error } = await supabaseClient
-                    .from('ES_escritorios')
-                    .insert([{
-                        nome: nome,
-                        slug: slugBase,
-                        documento: doc || null,
-                        dono_id: userAuthId,
-                        ativo: true
-                    }])
-                    .select();
+                const { data: novoEsc, error } = await salvarEscritorioComFallback({
+                    nome: nome,
+                    slug: slugBase,
+                    documento: doc || null,
+                    dono_id: userAuthId,
+                    ativo: true
+                });
 
                 if (error || !novoEsc || novoEsc.length === 0) {
                     Swal.fire('Erro ao criar escritório', (error && error.message) ? error.message : 'Falha ao inserir escritório.', 'error');
@@ -767,9 +881,14 @@
                     .from('ES_master_escritorios')
                     .insert([{ master_auth_id: userAuthId, escritorio_id: escCriado.id }]);
 
+                let logoFinal = logoUrlInput || './LOGO1.png';
+                if (arquivoLogo) {
+                    logoFinal = await fazerUploadLogoStorage(escCriado.id || slugBase, arquivoLogo);
+                }
+
                 const urlTvGerada = await sincronizarTvComEscritorio(escCriado, {
-                    logo_src: logoUrl || './LOGO1.png',
-                    qr_data: qrData || 'mailto:contato@boonus.app.br'
+                    logo_src: logoFinal,
+                    qr_data: qrInput || 'contato@boonus.app.br'
                 });
 
                 if (!meuPerfil || !meuPerfil.escritorio_id) {
@@ -782,6 +901,7 @@
 
                 document.getElementById('novo-escritorio-nome').value = '';
                 document.getElementById('novo-escritorio-doc').value = '';
+                if (fileInput) fileInput.value = '';
                 document.getElementById('novo-escritorio-logo').value = '';
                 document.getElementById('novo-escritorio-qr').value = '';
                 await carregarEscritorios();
@@ -797,6 +917,8 @@
                     color: '#fff',
                     confirmButtonColor: '#00ff88'
                 });
+            } catch (err) {
+                Swal.fire('Erro', err.message || 'Falha ao ativar escritório.', 'error');
             } finally {
                 esconderLoader();
             }
@@ -809,6 +931,8 @@
             if (!esc) return;
             const tvCfg = tvConfigsMap[esc.slug] || {};
             const urlTv = obterUrlTvEscritorio(esc.slug);
+            const temLogoAtual = tvCfg.logo_src && tvCfg.logo_src !== './LOGO1.png';
+            const contatoLimpo = limparContatoParaEdicao(tvCfg.qr_data);
 
             const { value: formValues } = await Swal.fire({
                 title: 'Editar Escritório & TV',
@@ -823,12 +947,23 @@
                         <input id="swal-esc-doc" class="swal2-input" value="${esc.documento || ''}" style="width:85%;">
                     </div>
                     <div style="text-align:left; margin-bottom:10px;">
-                        <label style="font-size:0.8rem; color:#aaa;">URL da Logo na TV</label>
-                        <input id="swal-esc-logo" class="swal2-input" value="${tvCfg.logo_src && tvCfg.logo_src !== './LOGO1.png' ? tvCfg.logo_src : ''}" placeholder="https://.../logo.png (vazio = padrão Boonus)" style="width:85%;">
+                        <label style="font-size:0.8rem; color:#aaa;">Logo da TV (Enviar Nova para Substituir)</label>
+                        <input id="swal-esc-logo-file" type="file" accept="image/png,image/jpeg,image/webp" style="width:85%; margin-top:6px; font-size:0.8rem; color:#ccc;">
+                        <div style="font-size:0.72rem; color:#9ca3af; margin-top:5px; line-height:1.35;">
+                            PNG (fundo transparente), JPG ou WEBP &bull; Máx. <strong>500 KB</strong> &bull; Ideal até <strong>150 KB</strong> (~320&times;80 px) para evitar lentidão na TV.
+                        </div>
+                        ${temLogoAtual ? `
+                            <div style="margin-top:8px; display:flex; align-items:center; justify-content:space-between; gap:8px; background:#0a0a0a; border:1px solid #262626; padding:6px 10px; border-radius:6px;">
+                                <img src="${tvCfg.logo_src}" alt="Logo atual" style="max-height:28px; max-width:120px; object-fit:contain;">
+                                <label style="font-size:0.74rem; color:#ff7777; cursor:pointer; display:flex; align-items:center; gap:5px;">
+                                    <input type="checkbox" id="swal-remover-logo"> Remover logo (voltar p/ padrão Boonus)
+                                </label>
+                            </div>
+                        ` : '<div style="font-size:0.72rem; color:#888; margin-top:4px;">Usando logo padrão Boonus no momento.</div>'}
                     </div>
                     <div style="text-align:left; margin-bottom:10px;">
-                        <label style="font-size:0.8rem; color:#aaa;">Link / Contato do QR Code na TV</label>
-                        <input id="swal-esc-qr" class="swal2-input" value="${tvCfg.qr_data || 'mailto:contato@boonus.app.br'}" style="width:85%;">
+                        <label style="font-size:0.8rem; color:#aaa;">Contato do QR Code na TV (E-mail, WhatsApp ou Site)</label>
+                        <input id="swal-esc-qr" class="swal2-input" value="${contatoLimpo}" placeholder="Ex: contato@escritorio.com.br ou (21) 99999-9999" style="width:85%;">
                     </div>
                     <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">Cor Destaque na TV</label>
@@ -853,12 +988,23 @@
                         Swal.showValidationMessage('O nome é obrigatório');
                         return null;
                     }
+                    const fileEl = document.getElementById('swal-esc-logo-file');
+                    const arquivoNovo = fileEl && fileEl.files ? fileEl.files[0] : null;
+                    if (arquivoNovo) {
+                        const erroLogo = validarArquivoLogo(arquivoNovo);
+                        if (erroLogo) {
+                            Swal.showValidationMessage(erroLogo);
+                            return null;
+                        }
+                    }
+                    const remEl = document.getElementById('swal-remover-logo');
                     return {
                         nome: nome,
                         documento: document.getElementById('swal-esc-doc').value.trim() || null,
                         ativo: document.getElementById('swal-esc-ativo').value === 'true',
-                        logo_src: document.getElementById('swal-esc-logo').value.trim() || './LOGO1.png',
-                        qr_data: document.getElementById('swal-esc-qr').value.trim() || 'mailto:contato@boonus.app.br',
+                        arquivoNovo: arquivoNovo,
+                        removerLogo: remEl ? remEl.checked : false,
+                        qr_data: document.getElementById('swal-esc-qr').value.trim(),
                         neon_color: document.getElementById('swal-esc-cor').value || '#00ff88'
                     };
                 }
@@ -866,29 +1012,41 @@
 
             if (!formValues) return;
 
-            const { error } = await supabaseClient
-                .from('ES_escritorios')
-                .update({
+            mostrarLoader();
+            try {
+                const { error } = await salvarEscritorioComFallback({
                     nome: formValues.nome,
                     documento: formValues.documento,
                     ativo: formValues.ativo
-                })
-                .eq('id', id);
+                }, id);
 
-            if (error) {
-                Swal.fire('Erro', error.message, 'error');
-                return;
+                if (error) {
+                    Swal.fire('Erro', error.message, 'error');
+                    return;
+                }
+
+                let logoDestino = tvCfg.logo_src || './LOGO1.png';
+                if (formValues.removerLogo) {
+                    logoDestino = './LOGO1.png';
+                }
+                if (formValues.arquivoNovo) {
+                    logoDestino = await fazerUploadLogoStorage(esc.id || esc.slug, formValues.arquivoNovo);
+                }
+
+                await sincronizarTvComEscritorio({ ...esc, nome: formValues.nome }, {
+                    logo_src: logoDestino,
+                    qr_data: formValues.qr_data,
+                    neon_color: formValues.neon_color
+                });
+
+                await carregarEscritorios();
+                renderizarTudo();
+                Swal.fire('Atualizado!', 'Dados do escritório e configurações da TV salvos.', 'success');
+            } catch (err) {
+                Swal.fire('Erro', err.message || 'Falha ao salvar alterações.', 'error');
+            } finally {
+                esconderLoader();
             }
-
-            await sincronizarTvComEscritorio({ ...esc, nome: formValues.nome }, {
-                logo_src: formValues.logo_src,
-                qr_data: formValues.qr_data,
-                neon_color: formValues.neon_color
-            });
-
-            await carregarEscritorios();
-            renderizarTudo();
-            Swal.fire('Atualizado!', 'Dados do escritório e configurações da TV salvos.', 'success');
         }
 
         async function carregarEquipe() {
@@ -992,7 +1150,7 @@
             filtrados.forEach(u => {
                 const isAtivo = u.ativo !== false;
                 const botaoAcao = podeEditarUsuario(u)
-                    ? `<button class="btn-edit" onclick="abrirModalEditarUsuario('${u.id}')">✏️ Editar</button>`
+                    ? `<button class="btn-edit" onclick="abrirModalEditarUsuario('${u.id}')">&#9999;&#65039; Editar</button>`
                     : '<span style="color:#666; font-size:0.78rem;">—</span>';
 
                 tbody.innerHTML += `
@@ -1031,10 +1189,10 @@
             }
 
             filtrados.forEach(c => {
-                let statusBadge = '<span class="badge badge-pendente">⏳ Aguardando Aceite</span>';
-                if (c.status === 'aceito') statusBadge = '<span class="badge badge-ativo">✔ Aceito (Ativo na Equipe)</span>';
+                let statusBadge = '<span class="badge badge-pendente">&#9203; Aguardando Aceite</span>';
+                if (c.status === 'aceito') statusBadge = '<span class="badge badge-ativo">&#10004; Aceito (Ativo na Equipe)</span>';
                 else if (c.status === 'recusado' || c.status === 'cancelado') {
-                    statusBadge = `<span class="badge badge-inativo">${c.status === 'recusado' ? '✖ Recusado' : '✖ Cancelado'}</span>`;
+                    statusBadge = `<span class="badge badge-inativo">&#10006; ${c.status === 'recusado' ? 'Recusado' : 'Cancelado'}</span>`;
                 }
 
                 const podeCancelar = c.status === 'pendente' && (ehMasterOuExecutivo() || (ehResponsavelNivel2() && Number(c.nivel_acesso) === 3));
