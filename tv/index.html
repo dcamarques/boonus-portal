@@ -371,8 +371,8 @@
             background: var(--neon-color);
         }
 
-        /* GRADES MACRO, AGENDA, LEGADO OPORTUNIDADES E MOEDAS */
-        .macro-grid, .agenda-grid, .opportunities-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 92%; max-width: 1400px; align-items: stretch; }
+        /* GRADES MACRO, AGENDA E MOEDAS */
+        .macro-grid, .agenda-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: 92%; max-width: 1400px; align-items: stretch; }
         .coins-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; width: 95%; max-width: 1500px; align-items: stretch; }
         .card-column { display: flex; flex-direction: column; gap: 15px; min-width: 0; justify-content: center; }
         
@@ -431,15 +431,6 @@
         .dynamic-card.high-impact {
             border-color: rgba(0, 255, 136, 0.35);
             box-shadow: var(--shadow-soft), var(--glow-highlight-up);
-        }
-        .dynamic-card-logo {
-            width: 52px;
-            height: 52px;
-            object-fit: contain;
-            background: #fff;
-            border-radius: 8px;
-            padding: 5px;
-            flex-shrink: 0;
         }
         .dynamic-card-body { flex: 1; text-align: left; min-width: 0; }
         .dynamic-card-kicker { color: #9aa3b2; margin: 0 0 4px 0; font-size: 0.86rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.2; }
@@ -532,14 +523,13 @@
             .pulse-metric-line { font-size: 0.8rem; padding: 4px 8px; }
 
             .coins-grid { grid-template-columns: repeat(3, 1fr); width: 96%; gap: 10px; }
-            .macro-grid, .agenda-grid, .opportunities-grid { width: 96%; gap: 10px; }
+            .macro-grid, .agenda-grid { width: 96%; gap: 10px; }
             .card-column { gap: 10px; }
             .info-card { min-height: 92px; padding: 8px 12px; gap: 10px; }
             .card-icon { width: 46px; height: 46px; }
             .info-val { font-size: 1.35rem; }
             .coins-grid .info-val { font-size: 1.15rem; }
             .dynamic-card { padding: 10px 12px; gap: 10px; }
-            .dynamic-card-logo { width: 42px; height: 42px; }
             .news-image { max-height: 28vh; }
 
             .sidebar-qr {
@@ -587,7 +577,7 @@
             .opps-text-title { font-size: clamp(1.25rem, 5.4vw, 1.7rem); }
             .opps-text-body { font-size: clamp(0.95rem, 3.8vw, 1.15rem); max-width: 98%; }
 
-            .pulse-grid, .macro-grid, .agenda-grid, .opportunities-grid, .coins-grid {
+            .pulse-grid, .macro-grid, .agenda-grid, .coins-grid {
                 grid-template-columns: 1fr;
                 width: 100%;
                 gap: 10px;
@@ -606,7 +596,6 @@
             .country-flag { top: 10px; right: 10px; width: 22px; }
 
             .dynamic-card { padding: 12px 14px; gap: 12px; }
-            .dynamic-card-logo { width: 44px; height: 44px; }
             .dynamic-card-kicker { font-size: 0.82rem; }
             .dynamic-card-sub { font-size: 0.82rem; }
 
@@ -846,7 +835,7 @@
                 </div>
                 <div class="qr-text" id="qr-sidebar-text">QUER ANALISAR SUA<br>CARTEIRA HOJE?</div>
             </div>
-            <div class="version-tag">v: 4.6 (Oportunidades Banners + Texto)</div>
+            <div class="version-tag">v: 4.7 (Oportunidades Banners + Texto)</div>
         </div>
     </div>
 
@@ -873,7 +862,6 @@
 
         let oppsQueue = [];
         let oppsSlideIdx = 0;
-        let hasLegacyCsvOpps = false;
 
         let marketSnapshot = {
             selic: null,
@@ -900,7 +888,6 @@
             oportunidadeTextoTitulo: '',
             oportunidadeTextoCorpo: '',
             oportunidadeTextoTempo: 13,
-            urlOpps: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQQea0VHfFg2M2BT0KdpN5uEnR_yIPpWD6ASnI8Zn4Ff_vVy0DoytjIh9ebHot-wWJeLoZ_eVg-L1YI/pub?gid=0&single=true&output=csv',
             urlRadar: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQQea0VHfFg2M2BT0KdpN5uEnR_yIPpWD6ASnI8Zn4Ff_vVy0DoytjIh9ebHot-wWJeLoZ_eVg-L1YI/pub?gid=82167012&single=true&output=csv',
             urlMacro: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRAOhT8trYO2BkjzBBZQsBdfuJSo5xA-3OljtFd9JkucbnDtC7J9komg3Glc0HlxUExTVqjapGeM3dY/pub?gid=327977986&single=true&output=csv',
             urlContador: ''
@@ -946,6 +933,10 @@
             if (oppsSlideIdx >= oppsQueue.length) {
                 oppsSlideIdx = 0;
             }
+            if (oppsQueue.length === 0) {
+                const container = document.getElementById('opps-container');
+                if (container) container.innerHTML = '';
+            }
         }
 
         function renderOportunidadeSlide(index) {
@@ -959,9 +950,10 @@
                 ? `<div class="opps-dots">${oppsQueue.map((_, i) => `<span class="opps-dot ${i === safeIndex ? 'active' : ''}"></span>`).join('')}</div>`
                 : '';
 
+            container.className = 'opps-showcase';
+
             if (slide.tipo === 'banner') {
                 const sep = slide.url.includes('?') ? '&' : '?';
-                container.className = 'opps-showcase';
                 container.innerHTML = `
                     <div class="opps-banner-frame">
                         <img src="${escapeHtml(slide.url)}${sep}v=${Date.now()}" alt="Oportunidade ${slide.slot}" onerror="handleOppsBannerError(${safeIndex})">
@@ -969,7 +961,6 @@
                     ${dotsHtml}
                 `;
             } else {
-                container.className = 'opps-showcase';
                 container.innerHTML = `
                     <div class="opps-text-card">
                         <span class="opps-text-badge"><span class="material-symbols-outlined" style="font-size:17px; color:var(--neon-color);">campaign</span> DESTAQUE DO ESCRITÓRIO</span>
@@ -985,6 +976,8 @@
             oppsQueue.splice(failedIndex, 1);
             if (oppsQueue.length === 0) {
                 clearTimeout(oppsSlideTimeout);
+                const container = document.getElementById('opps-container');
+                if (container) container.innerHTML = '';
                 if (blocks[bIdx] === 'block-opps') {
                     advanceImmediately();
                 }
@@ -1001,13 +994,7 @@
             clearTimeout(cycleTimeout);
 
             if (oppsQueue.length === 0) {
-                if (hasLegacyCsvOpps) {
-                    const dur = 24000;
-                    startSceneProgress(dur);
-                    cycleTimeout = setTimeout(cycle, dur);
-                } else {
-                    advanceImmediately();
-                }
+                advanceImmediately();
                 return;
             }
 
@@ -1275,7 +1262,6 @@
                     TENANT_CONFIG.oportunidadeTextoCorpo = response.data.oportunidade_texto_corpo || '';
                     TENANT_CONFIG.oportunidadeTextoTempo = parseInt(response.data.oportunidade_texto_tempo, 10) || 13;
 
-                    TENANT_CONFIG.urlOpps = response.data.url_opps || TENANT_CONFIG.urlOpps;
                     TENANT_CONFIG.urlRadar = response.data.url_radar || TENANT_CONFIG.urlRadar;
                     TENANT_CONFIG.urlMacro = response.data.url_macro || TENANT_CONFIG.urlMacro;
                     TENANT_CONFIG.urlContador = response.data.url_contador || '';
@@ -1371,53 +1357,11 @@
             }
         }
 
-        async function fetchOpportunities() {
-            if (oppsQueue.length > 0) {
-                hasLegacyCsvOpps = false;
-                return;
-            }
-            if (!TENANT_CONFIG.urlOpps) {
-                hasLegacyCsvOpps = false;
-                return;
-            }
-            try {
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 4000);
-                const response = await fetch(TENANT_CONFIG.urlOpps + '&t=' + new Date().getTime(), { signal: controller.signal });
-                clearTimeout(timeoutId);
-                if (!response.ok) return;
-                const data = parseCSV(await response.text()).slice(1);
+        function fetchOpportunities() {
+            if (oppsQueue.length === 0) {
                 const container = document.getElementById('opps-container');
-                container.className = 'opportunities-grid';
-                
-                let cardCount = 0;
-                let html = '<div class="card-column">';
-                
-                data.forEach((cols, idx) => {
-                    if (idx >= 6) return;
-                    if (cols.length >= 3 && (cols[0] || cols[1])) {
-                        if (cardCount === 3) html += '</div><div class="card-column">';
-                        const [classe, ativo, taxa, destaque, logoUrl] = cols;
-                        html += `<div class="dynamic-card high-impact">
-                            ${logoUrl ? `<img src="${logoUrl}" class="dynamic-card-logo" onerror="this.style.display='none'">` : ''}
-                            <div class="dynamic-card-body">
-                                <h3 class="dynamic-card-kicker">${classe}</h3>
-                                <div class="dynamic-card-title">${ativo}</div>
-                                <div class="dynamic-card-sub" style="color:var(--neon-color);">${taxa} <span style="color:#aaa;">${destaque || ''}</span></div>
-                            </div>
-                        </div>`;
-                        cardCount++;
-                    }
-                });
-                
-                if (cardCount > 0) {
-                    hasLegacyCsvOpps = true;
-                    container.innerHTML = html + '</div>';
-                } else {
-                    hasLegacyCsvOpps = false;
-                    container.innerHTML = '';
-                }
-            } catch (e) { }
+                if (container) container.innerHTML = '';
+            }
         }
 
         async function fetchAgenda() {
@@ -1764,9 +1708,7 @@
             if (blockId === 'block-macro') return true;
             if (blockId === 'block-coins') return true;
             if (blockId === 'block-news') return newsList.length > 0;
-            if (blockId === 'block-opps') {
-                return oppsQueue.length > 0 || hasLegacyCsvOpps;
-            }
+            if (blockId === 'block-opps') return oppsQueue.length > 0;
             if (blockId === 'block-publi') {
                 return Array.isArray(TENANT_CONFIG.publiImages) && TENANT_CONFIG.publiImages.length > 0;
             }
