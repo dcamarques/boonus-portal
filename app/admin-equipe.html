@@ -169,6 +169,63 @@
         }
         .escritorio-readonly-row:last-child { border-bottom: none; }
 
+        .opps-modal-section {
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid #2a2a2a;
+            text-align: left;
+        }
+        .opps-modal-heading {
+            font-size: 0.82rem;
+            font-weight: 800;
+            color: var(--neon-color);
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            margin-bottom: 8px;
+        }
+        .opp-slot-card {
+            background: #0b0e13;
+            border: 1px solid #252b36;
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 10px;
+        }
+        .opp-slot-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #fff;
+        }
+        .opp-slot-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            margin-top: 6px;
+        }
+        .opp-time-input {
+            width: 72px;
+            padding: 5px 8px;
+            border-radius: 6px;
+            border: 1px solid #333;
+            background: #111;
+            color: #fff;
+            font-size: 0.8rem;
+        }
+        .opp-clear-btn {
+            background: #291111;
+            color: #ff7777;
+            border: 1px solid #522222;
+            border-radius: 6px;
+            padding: 5px 9px;
+            font-size: 0.74rem;
+            cursor: pointer;
+        }
+
         #init-loader {
             position: fixed; inset: 0; background: var(--dark-bg);
             display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 9999;
@@ -332,6 +389,7 @@
         const SUPABASE_KEY = 'sb_publishable_fmqGGaxEPBatRTMzL5sTnw_FWrgvqr6';
         const BUCKET_MIDIA = 'midia_escritorios';
         const MAX_LOGO_BYTES = 500 * 1024;
+        const MAX_BANNER_BYTES = 1024 * 1024;
         const TIPOS_LOGO_PERMITIDOS = ['image/png', 'image/jpeg', 'image/webp'];
 
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -430,9 +488,21 @@
             return null;
         }
 
-        async function fazerUploadLogoStorage(chavePasta, file) {
+        function validarArquivoBanner(file) {
+            if (!file) return null;
+            if (!TIPOS_LOGO_PERMITIDOS.includes(file.type)) {
+                return 'Formato inválido no banner. Use PNG, JPG/JPEG ou WEBP.';
+            }
+            if (file.size > MAX_BANNER_BYTES) {
+                const kb = (file.size / 1024).toFixed(0);
+                return `Banner muito grande (${kb} KB). Use até 1024 KB para transição fluida na TV.`;
+            }
+            return null;
+        }
+
+        async function fazerUploadStorage(pasta, chaveArquivo, file) {
             const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
-            const caminho = `logos/${chavePasta}/logo_${Date.now()}.${ext}`;
+            const caminho = `${pasta}/${chaveArquivo}_${Date.now()}.${ext}`;
 
             const { error: uploadError } = await supabaseClient.storage
                 .from(BUCKET_MIDIA)
@@ -447,7 +517,12 @@
                 .from(BUCKET_MIDIA)
                 .getPublicUrl(caminho);
 
-            return (pubData && pubData.publicUrl) ? pubData.publicUrl : './LOGO1.png';
+            return (pubData && pubData.publicUrl) ? pubData.publicUrl : '';
+        }
+
+        async function fazerUploadLogoStorage(chavePasta, file) {
+            const url = await fazerUploadStorage('logos', chavePasta, file);
+            return url || './LOGO1.png';
         }
 
         async function copiarLinkTv(url) {
@@ -492,12 +567,32 @@
                 ? (opcoes.neon_color || '#00ff88')
                 : (existente.neon_color || '#00ff88');
 
+            const oportunidadesBanners = opcoes.oportunidades_banners !== undefined
+                ? opcoes.oportunidades_banners
+                : (Array.isArray(existente.oportunidades_banners) ? existente.oportunidades_banners : []);
+
+            const oportunidadeTextoTitulo = opcoes.oportunidade_texto_titulo !== undefined
+                ? opcoes.oportunidade_texto_titulo
+                : (existente.oportunidade_texto_titulo || '');
+
+            const oportunidadeTextoCorpo = opcoes.oportunidade_texto_corpo !== undefined
+                ? opcoes.oportunidade_texto_corpo
+                : (existente.oportunidade_texto_corpo || '');
+
+            const oportunidadeTextoTempo = opcoes.oportunidade_texto_tempo !== undefined
+                ? opcoes.oportunidade_texto_tempo
+                : (parseInt(existente.oportunidade_texto_tempo, 10) || 13);
+
             const payload = {
                 slug: slugFinal,
                 nome: esc.nome,
                 logo_src: logoSrc,
                 qr_data: qrData,
-                neon_color: neonColor
+                neon_color: neonColor,
+                oportunidades_banners: oportunidadesBanners,
+                oportunidade_texto_titulo: oportunidadeTextoTitulo,
+                oportunidade_texto_corpo: oportunidadeTextoCorpo,
+                oportunidade_texto_tempo: oportunidadeTextoTempo
             };
 
             const { data, error } = await supabaseClient
@@ -788,6 +883,13 @@
                 const urlTv = obterUrlTvEscritorio(esc.slug);
                 const tvCfg = tvConfigsMap[esc.slug] || {};
                 const temLogoCustom = tvCfg.logo_src && tvCfg.logo_src !== './LOGO1.png';
+                const qtdBannersAtivos = Array.isArray(tvCfg.oportunidades_banners)
+                    ? tvCfg.oportunidades_banners.filter(b => b && b.url).length
+                    : 0;
+                const temTextoOpp = !!(tvCfg.oportunidade_texto_titulo && String(tvCfg.oportunidade_texto_titulo).trim());
+                const resumoOpps = (qtdBannersAtivos > 0 || temTextoOpp)
+                    ? ` • ${qtdBannersAtivos} banner(s)${temTextoOpp ? ' + texto' : ''}`
+                    : '';
 
                 listaDiv.innerHTML += `
                     <div class="escritorio-card-item">
@@ -795,7 +897,7 @@
                             <div>
                                 <strong style="color:#fff;">${esc.nome}</strong>
                                 <span style="color:#888; font-size:0.75rem; margin-left:6px;">${esc.ativo === false ? '(Inativo)' : '(Ativo)'}</span>
-                                <span style="color:${temLogoCustom ? '#00ff88' : '#888'}; font-size:0.72rem; margin-left:8px;">${temLogoCustom ? '• Logo TV personalizada' : '• Logo TV padrão Boonus'}</span>
+                                <span style="color:${temLogoCustom ? '#00ff88' : '#888'}; font-size:0.72rem; margin-left:8px;">${temLogoCustom ? '• Logo TV personalizada' : '• Logo TV padrão Boonus'}${resumoOpps}</span>
                             </div>
                             <button class="btn-edit" style="padding:4px 9px; font-size:0.74rem;" onclick="editarEscritorio('${esc.id}')">&#9881;&#65039; Editar / TV</button>
                         </div>
@@ -924,6 +1026,16 @@
             }
         }
 
+        function obterBannerDoSlot(bannersArray, slotNum) {
+            if (!Array.isArray(bannersArray)) return { slot: slotNum, url: '', tempo: 13 };
+            const found = bannersArray.find(b => b && Number(b.slot) === slotNum);
+            return {
+                slot: slotNum,
+                url: (found && found.url) ? String(found.url).trim() : '',
+                tempo: (found && parseInt(found.tempo, 10) > 0) ? parseInt(found.tempo, 10) : 13
+            };
+        }
+
         async function editarEscritorio(id) {
             if (!ehMasterOuExecutivo()) return;
 
@@ -934,21 +1046,49 @@
             const temLogoAtual = tvCfg.logo_src && tvCfg.logo_src !== './LOGO1.png';
             const contatoLimpo = limparContatoParaEdicao(tvCfg.qr_data);
 
+            const b1 = obterBannerDoSlot(tvCfg.oportunidades_banners, 1);
+            const b2 = obterBannerDoSlot(tvCfg.oportunidades_banners, 2);
+            const b3 = obterBannerDoSlot(tvCfg.oportunidades_banners, 3);
+            const txtTituloAtual = tvCfg.oportunidade_texto_titulo || '';
+            const txtCorpoAtual = tvCfg.oportunidade_texto_corpo || '';
+            const txtTempoAtual = parseInt(tvCfg.oportunidade_texto_tempo, 10) || 13;
+
+            const renderSlotBloco = (b) => `
+                <div class="opp-slot-card">
+                    <div class="opp-slot-top">
+                        <span>Banner ${b.slot}</span>
+                        <span style="font-size:0.7rem; color:${b.url ? '#00ff88' : '#888'};">${b.url ? 'Ativo' : 'Vazio (será pulado)'}</span>
+                    </div>
+                    <input id="swal-opp-file-${b.slot}" type="file" accept="image/png,image/jpeg,image/webp" style="width:100%; font-size:0.76rem; color:#ccc;">
+                    <div class="opp-slot-controls">
+                        <span style="font-size:0.74rem; color:#aaa;">Tempo (s):</span>
+                        <input id="swal-opp-tempo-${b.slot}" type="number" min="4" max="120" value="${b.tempo}" class="opp-time-input">
+                        ${b.url ? `
+                            <img src="${b.url}" alt="Banner ${b.slot}" style="height:26px; width:44px; object-fit:cover; border-radius:4px; border:1px solid #333;">
+                            <label style="font-size:0.72rem; color:#ff7777; cursor:pointer; display:inline-flex; align-items:center; gap:4px; margin-left:auto;">
+                                <input type="checkbox" id="swal-opp-del-${b.slot}"> Excluir banner
+                            </label>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+
             const { value: formValues } = await Swal.fire({
                 title: 'Editar Escritório & TV',
+                width: 600,
                 showCloseButton: true,
                 html: `
                     <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">Nome do Escritório</label>
-                        <input id="swal-esc-nome" class="swal2-input" value="${esc.nome || ''}" style="width:85%;">
+                        <input id="swal-esc-nome" class="swal2-input" value="${esc.nome || ''}" style="width:88%;">
                     </div>
                     <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">Identificador / CNPJ</label>
-                        <input id="swal-esc-doc" class="swal2-input" value="${esc.documento || ''}" style="width:85%;">
+                        <input id="swal-esc-doc" class="swal2-input" value="${esc.documento || ''}" style="width:88%;">
                     </div>
                     <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">Logo da TV (Enviar Nova para Substituir)</label>
-                        <input id="swal-esc-logo-file" type="file" accept="image/png,image/jpeg,image/webp" style="width:85%; margin-top:6px; font-size:0.8rem; color:#ccc;">
+                        <input id="swal-esc-logo-file" type="file" accept="image/png,image/jpeg,image/webp" style="width:88%; margin-top:6px; font-size:0.8rem; color:#ccc;">
                         <div style="font-size:0.72rem; color:#9ca3af; margin-top:5px; line-height:1.35;">
                             PNG (fundo transparente), JPG ou WEBP &bull; Máx. <strong>500 KB</strong> &bull; Ideal até <strong>150 KB</strong> (~320&times;80 px) para evitar lentidão na TV.
                         </div>
@@ -963,19 +1103,43 @@
                     </div>
                     <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">Contato do QR Code na TV (E-mail, WhatsApp ou Site)</label>
-                        <input id="swal-esc-qr" class="swal2-input" value="${contatoLimpo}" placeholder="Ex: contato@escritorio.com.br ou (21) 99999-9999" style="width:85%;">
+                        <input id="swal-esc-qr" class="swal2-input" value="${contatoLimpo}" placeholder="Ex: contato@escritorio.com.br ou (21) 99999-9999" style="width:88%;">
                     </div>
                     <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">Cor Destaque na TV</label>
-                        <input id="swal-esc-cor" type="color" value="${tvCfg.neon_color || '#00ff88'}" style="width:85%; height:38px; background:#0a0a0a; border:1px solid #333; border-radius:6px; cursor:pointer;">
+                        <input id="swal-esc-cor" type="color" value="${tvCfg.neon_color || '#00ff88'}" style="width:88%; height:38px; background:#0a0a0a; border:1px solid #333; border-radius:6px; cursor:pointer;">
                     </div>
                     <div style="text-align:left; margin-bottom:10px;">
                         <label style="font-size:0.8rem; color:#aaa;">Status</label>
-                        <select id="swal-esc-ativo" class="swal2-input" style="width:85%;">
+                        <select id="swal-esc-ativo" class="swal2-input" style="width:88%;">
                             <option value="true" ${esc.ativo !== false ? 'selected' : ''}>Ativo</option>
                             <option value="false" ${esc.ativo === false ? 'selected' : ''}>Inativo</option>
                         </select>
                     </div>
+
+                    <div class="opps-modal-section">
+                        <div class="opps-modal-heading">Oportunidades do Dia — Banners (1 a 3) &amp; Texto (4ª Opção)</div>
+                        <div style="font-size:0.72rem; color:#9ca3af; margin-bottom:10px; line-height:1.35;">
+                            Slots vazios são pulados automaticamente. Tempo padrão: <strong>13s</strong>. Formatos: PNG, JPG ou WEBP (até 1 MB).
+                        </div>
+                        ${renderSlotBloco(b1)}
+                        ${renderSlotBloco(b2)}
+                        ${renderSlotBloco(b3)}
+
+                        <div class="opp-slot-card" style="margin-bottom:0;">
+                            <div class="opp-slot-top">
+                                <span>4ª Opção — Comunicado em Texto</span>
+                                <span style="font-size:0.7rem; color:${txtTituloAtual.trim() ? '#00ff88' : '#888'};">${txtTituloAtual.trim() ? 'Ativo' : 'Sem título (será pulado)'}</span>
+                            </div>
+                            <input id="swal-opp-txt-titulo" class="swal2-input" value="${txtTituloAtual.replace(/"/g, '&quot;')}" placeholder="Título em destaque (se vazio, o sistema pula)" style="width:94%; margin:4px 0 8px 0; font-size:0.85rem;">
+                            <textarea id="swal-opp-txt-corpo" rows="3" placeholder="Texto complementar para TV, tablet e celular..." style="width:94%; padding:8px 10px; border-radius:6px; border:1px solid #333; background:#111; color:#fff; font-size:0.84rem; resize:vertical;">${txtCorpoAtual}</textarea>
+                            <div class="opp-slot-controls">
+                                <span style="font-size:0.74rem; color:#aaa;">Tempo do texto (s):</span>
+                                <input id="swal-opp-txt-tempo" type="number" min="4" max="120" value="${txtTempoAtual}" class="opp-time-input">
+                            </div>
+                        </div>
+                    </div>
+
                     <div style="text-align:left; margin-top:12px; padding:10px; background:#0a0a0a; border:1px solid #222; border-radius:8px;">
                         <div style="font-size:0.72rem; color:#888; text-transform:uppercase; margin-bottom:4px;">Link da TV deste Escritório</div>
                         <div style="font-size:0.78rem; color:#00ff88; word-break:break-all;">${urlTv}</div>
@@ -997,7 +1161,32 @@
                             return null;
                         }
                     }
+
+                    const slotsDados = [1, 2, 3].map(slotNum => {
+                        const fInput = document.getElementById(`swal-opp-file-${slotNum}`);
+                        const arq = fInput && fInput.files ? fInput.files[0] : null;
+                        if (arq) {
+                            const erroBanner = validarArquivoBanner(arq);
+                            if (erroBanner) {
+                                Swal.showValidationMessage(erroBanner);
+                                return null;
+                            }
+                        }
+                        const tVal = parseInt(document.getElementById(`swal-opp-tempo-${slotNum}`).value, 10) || 13;
+                        const delEl = document.getElementById(`swal-opp-del-${slotNum}`);
+                        return {
+                            slot: slotNum,
+                            arquivo: arq,
+                            tempo: Math.max(4, Math.min(120, tVal)),
+                            excluir: delEl ? delEl.checked : false
+                        };
+                    });
+
+                    if (slotsDados.some(s => s === null)) return null;
+
+                    const txtTempoVal = parseInt(document.getElementById('swal-opp-txt-tempo').value, 10) || 13;
                     const remEl = document.getElementById('swal-remover-logo');
+
                     return {
                         nome: nome,
                         documento: document.getElementById('swal-esc-doc').value.trim() || null,
@@ -1005,7 +1194,11 @@
                         arquivoNovo: arquivoNovo,
                         removerLogo: remEl ? remEl.checked : false,
                         qr_data: document.getElementById('swal-esc-qr').value.trim(),
-                        neon_color: document.getElementById('swal-esc-cor').value || '#00ff88'
+                        neon_color: document.getElementById('swal-esc-cor').value || '#00ff88',
+                        slotsDados,
+                        oportunidade_texto_titulo: document.getElementById('swal-opp-txt-titulo').value.trim(),
+                        oportunidade_texto_corpo: document.getElementById('swal-opp-txt-corpo').value.trim(),
+                        oportunidade_texto_tempo: Math.max(4, Math.min(120, txtTempoVal))
                     };
                 }
             });
@@ -1033,15 +1226,40 @@
                     logoDestino = await fazerUploadLogoStorage(esc.id || esc.slug, formValues.arquivoNovo);
                 }
 
+                const bannersAtualizados = [];
+                for (const sInfo of formValues.slotsDados) {
+                    const anterior = obterBannerDoSlot(tvCfg.oportunidades_banners, sInfo.slot);
+                    let urlFinalBanner = anterior.url;
+
+                    if (sInfo.excluir) {
+                        urlFinalBanner = '';
+                    }
+                    if (sInfo.arquivo) {
+                        urlFinalBanner = await fazerUploadStorage('oportunidades', `${esc.slug || esc.id}-slot${sInfo.slot}`, sInfo.arquivo);
+                    }
+
+                    if (urlFinalBanner) {
+                        bannersAtualizados.push({
+                            slot: sInfo.slot,
+                            url: urlFinalBanner,
+                            tempo: sInfo.tempo
+                        });
+                    }
+                }
+
                 await sincronizarTvComEscritorio({ ...esc, nome: formValues.nome }, {
                     logo_src: logoDestino,
                     qr_data: formValues.qr_data,
-                    neon_color: formValues.neon_color
+                    neon_color: formValues.neon_color,
+                    oportunidades_banners: bannersAtualizados,
+                    oportunidade_texto_titulo: formValues.oportunidade_texto_titulo,
+                    oportunidade_texto_corpo: formValues.oportunidade_texto_corpo,
+                    oportunidade_texto_tempo: formValues.oportunidade_texto_tempo
                 });
 
                 await carregarEscritorios();
                 renderizarTudo();
-                Swal.fire('Atualizado!', 'Dados do escritório e configurações da TV salvos.', 'success');
+                Swal.fire('Atualizado!', 'Dados do escritório, TV e Oportunidades do Dia salvos.', 'success');
             } catch (err) {
                 Swal.fire('Erro', err.message || 'Falha ao salvar alterações.', 'error');
             } finally {
