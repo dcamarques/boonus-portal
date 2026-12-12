@@ -722,7 +722,7 @@
                 </div>
                 <div class="qr-text" id="qr-sidebar-text">QUER ANALISAR SUA<br>CARTEIRA HOJE?</div>
             </div>
-            <div class="version-tag">v: 4.2 (No Blank Screen + Short Wait)</div>
+            <div class="version-tag">v: 4.3 (World Clocks Fallback Fix)</div>
         </div>
     </div>
 
@@ -803,21 +803,34 @@
             return `${sign} ${Math.abs(val).toFixed(2)}%`;
         }
 
-        function updateClocks() {
+        function formatClockByZone(now, timeZone, fallbackOffsetHours) {
             try {
-                const now = new Date();
-                const opts = {hour:'2-digit', minute:'2-digit', second:'2-digit'};
-                document.getElementById('br-time').innerText = now.toLocaleTimeString('pt-BR', {...opts, timeZone: 'America/Sao_Paulo'});
-                document.getElementById('ny-time').innerText = now.toLocaleTimeString('pt-BR', {...opts, timeZone: 'America/New_York'});
-                document.getElementById('ld-time').innerText = now.toLocaleTimeString('pt-BR', {...opts, timeZone: 'Europe/London'});
-                document.getElementById('tk-time').innerText = now.toLocaleTimeString('pt-BR', {...opts, timeZone: 'America/Tokyo'});
-            } catch(e) {
-                const now = new Date();
-                document.getElementById('br-time').innerText = now.toLocaleTimeString('pt-BR');
-                document.getElementById('ny-time').innerText = "N/A";
-                document.getElementById('ld-time').innerText = "N/A";
-                document.getElementById('tk-time').innerText = "N/A";
-            }
+                const formatted = now.toLocaleTimeString('pt-BR', {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    second: '2-digit',
+                    hour12: false,
+                    timeZone: timeZone
+                });
+                if (formatted && /^\d{2}:\d{2}:\d{2}$/.test(formatted)) {
+                    return formatted;
+                }
+            } catch (e) {}
+
+            const utcMs = now.getTime() + (now.getTimezoneOffset() * 60000);
+            const zonedDate = new Date(utcMs + (fallbackOffsetHours * 3600000));
+            const hh = String(zonedDate.getHours()).padStart(2, '0');
+            const mm = String(zonedDate.getMinutes()).padStart(2, '0');
+            const ss = String(zonedDate.getSeconds()).padStart(2, '0');
+            return `${hh}:${mm}:${ss}`;
+        }
+
+        function updateClocks() {
+            const now = new Date();
+            document.getElementById('br-time').innerText = formatClockByZone(now, 'America/Sao_Paulo', -3);
+            document.getElementById('ny-time').innerText = formatClockByZone(now, 'America/New_York', -5);
+            document.getElementById('ld-time').innerText = formatClockByZone(now, 'Europe/London', 0);
+            document.getElementById('tk-time').innerText = formatClockByZone(now, 'Asia/Tokyo', 9);
         }
         updateClocks();
         setInterval(updateClocks, 1000);
