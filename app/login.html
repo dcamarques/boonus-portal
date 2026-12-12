@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Painel Interno - Boonus</title>
+    <title>Boonus App - Acesso ao Painel</title>
     
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -19,6 +19,8 @@
         }
 
         body { background-color: var(--dark-bg); color: var(--text-color); font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; overflow: hidden; }
+        .swal2-close { color: #aaa !important; font-size: 1.6rem !important; }
+        .swal2-close:hover { color: var(--neon-color) !important; }
         .login-container { background-color: var(--panel-bg); padding: 40px 50px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.8); border-top: 4px solid var(--neon-color); width: 100%; max-width: 400px; text-align: center; position: relative; }
         .logo { font-size: 2rem; font-weight: bold; color: #fff; margin-bottom: 5px; letter-spacing: 2px; }
         .logo span { color: var(--neon-color); }
@@ -51,8 +53,8 @@
 <body>
 
     <div class="login-container">
-        <div class="logo">BOONUS<span>.TV</span></div>
-        <div class="subtitle">Gestão de Performance Interativa</div>
+        <div class="logo">BOONUS <span>APP</span></div>
+        <div class="subtitle">Acesso ao Painel</div>
 
         <div id="alert-box">
             <strong>Acesso Bloqueado</strong>
@@ -209,6 +211,7 @@
             
             const { value: emailToRecover } = await Swal.fire({
                 title: 'Recuperar Senha',
+                showCloseButton: true,
                 input: 'email',
                 inputLabel: 'Informe seu e-mail corporativo',
                 inputValue: defaultEmail,
