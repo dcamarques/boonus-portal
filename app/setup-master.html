@@ -32,7 +32,7 @@
         }
         .auth-card {
             width: 100%;
-            max-width: 420px;
+            max-width: 450px;
             background: var(--card-bg);
             border: 1px solid var(--border);
             border-radius: 14px;
@@ -49,11 +49,106 @@
             display: block; font-size: 0.75rem; color: var(--muted);
             margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px;
         }
-        .input-group input {
+        .input-group input[type="text"],
+        .input-group input[type="email"],
+        .input-group input[type="password"] {
             width: 100%; padding: 12px 14px; border-radius: 8px;
             border: 1px solid var(--border); background: #0a0a0a; color: #fff; font-size: 0.95rem;
         }
         .input-group input:focus { outline: none; border-color: var(--neon-color); }
+
+        .logo-choice-box {
+            background: #101312;
+            border: 1px solid #2b332f;
+            border-radius: 10px;
+            padding: 12px 14px;
+            margin-bottom: 16px;
+        }
+        .logo-choice-title {
+            font-size: 0.75rem;
+            color: var(--neon-color);
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            display: block;
+        }
+        .logo-choice-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        .logo-option-btn {
+            background: #0a0a0a;
+            border: 1px solid #333;
+            color: #ccc;
+            border-radius: 8px;
+            padding: 9px 10px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+        }
+        .logo-option-btn.active {
+            border-color: var(--neon-color);
+            background: rgba(0, 255, 136, 0.12);
+            color: #fff;
+        }
+        .logo-upload-area {
+            margin-top: 12px;
+            display: none;
+        }
+        .logo-upload-area.visivel {
+            display: block;
+        }
+        .logo-help-box {
+            background: #090c0b;
+            border-left: 3px solid var(--neon-color);
+            border-radius: 6px;
+            padding: 9px 11px;
+            font-size: 0.76rem;
+            color: #b5becb;
+            line-height: 1.45;
+            margin-top: 8px;
+        }
+        .logo-help-box strong { color: #fff; }
+        .logo-file-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .logo-file-input {
+            flex: 1;
+            font-size: 0.8rem;
+            color: #ccc;
+        }
+        .btn-clear-logo {
+            background: #241212;
+            color: #ff7777;
+            border: 1px solid #522424;
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-size: 0.75rem;
+            cursor: pointer;
+        }
+        .logo-preview-wrap {
+            margin-top: 10px;
+            background: #060709;
+            border: 1px solid #222;
+            border-radius: 8px;
+            padding: 8px 12px;
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .logo-preview-wrap img {
+            max-height: 35px;
+            max-width: 160px;
+            object-fit: contain;
+        }
 
         .password-wrap { position: relative; }
         .toggle-pass {
@@ -67,6 +162,7 @@
             text-transform: uppercase; cursor: pointer; margin-top: 6px;
         }
         .btn-primary:hover { opacity: 0.9; }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
 
         .footer-link { text-align: center; margin-top: 18px; font-size: 0.85rem; color: var(--muted); }
         .footer-link a { color: var(--neon-color); text-decoration: none; font-weight: 600; }
@@ -99,6 +195,35 @@
                 </div>
             </div>
 
+            <div class="logo-choice-box">
+                <span class="logo-choice-title">Logo do Escritório na TV</span>
+                <div class="logo-choice-options">
+                    <button type="button" class="logo-option-btn active" id="btn-logo-depois" onclick="selecionarOpcaoLogo('depois')">
+                        Incluir depois (Padrão Boonus)
+                    </button>
+                    <button type="button" class="logo-option-btn" id="btn-logo-agora" onclick="selecionarOpcaoLogo('agora')">
+                        Incluir logo agora
+                    </button>
+                </div>
+
+                <div class="logo-upload-area" id="area-upload-logo">
+                    <div class="logo-file-row">
+                        <input type="file" id="arquivo-logo-inicial" class="logo-file-input" accept="image/png,image/jpeg,image/webp" onchange="validarPreviaLogoInicial(event)">
+                        <button type="button" class="btn-clear-logo" onclick="limparLogoInicial()">Limpar</button>
+                    </div>
+                    <div class="logo-preview-wrap" id="previa-logo-wrap">
+                        <img id="previa-logo-img" src="" alt="Prévia da logo">
+                        <span id="previa-logo-info" style="font-size:0.74rem; color:#9ca3af;"></span>
+                    </div>
+                    <div class="logo-help-box">
+                        <strong>Características da Logo na TV:</strong><br>
+                        &bull; <strong>Formatos aceitos:</strong> PNG (recomendado com fundo transparente), JPG/JPEG ou WEBP.<br>
+                        &bull; <strong>Tamanho máximo:</strong> 500 KB &bull; <strong>Ideal:</strong> até 150 KB (~320&times;80 px, formato horizontal).<br>
+                        &bull; Arquivos leves evitam lentidão no carregamento e travamentos na Smart TV. Se preferir, você também poderá alterar ou remover a logo depois.
+                    </div>
+                </div>
+            </div>
+
             <button type="submit" class="btn-primary" id="btn-submit">Criar Conta</button>
         </form>
 
@@ -110,7 +235,106 @@
     <script>
         const SUPABASE_URL = 'https://vlnzhrhzzhbzdvhmsuap.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_fmqGGaxEPBatRTMzL5sTnw_FWrgvqr6';
+        const BUCKET_MIDIA = 'midia_escritorios';
+        const MAX_LOGO_BYTES = 500 * 1024; // 500 KB
+        const TIPOS_LOGO_PERMITIDOS = ['image/png', 'image/jpeg', 'image/webp'];
+
         const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let escolhaLogoModo = 'depois';
+        let arquivoLogoSelecionado = null;
+
+        function selecionarOpcaoLogo(modo) {
+            escolhaLogoModo = modo;
+            const btnDepois = document.getElementById('btn-logo-depois');
+            const btnAgora = document.getElementById('btn-logo-agora');
+            const areaUpload = document.getElementById('area-upload-logo');
+
+            btnDepois.classList.toggle('active', modo === 'depois');
+            btnAgora.classList.toggle('active', modo === 'agora');
+            areaUpload.classList.toggle('visivel', modo === 'agora');
+
+            if (modo === 'depois') {
+                limparLogoInicial();
+            }
+        }
+
+        function limparLogoInicial() {
+            arquivoLogoSelecionado = null;
+            const input = document.getElementById('arquivo-logo-inicial');
+            const wrap = document.getElementById('previa-logo-wrap');
+            const img = document.getElementById('previa-logo-img');
+            if (input) input.value = '';
+            if (img) img.src = '';
+            if (wrap) wrap.style.display = 'none';
+        }
+
+        function validarPreviaLogoInicial(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) {
+                limparLogoInicial();
+                return;
+            }
+
+            if (!TIPOS_LOGO_PERMITIDOS.includes(file.type)) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Formato não suportado',
+                    text: 'Envie uma imagem PNG, JPG/JPEG ou WEBP.',
+                    background: '#111', color: '#fff', confirmButtonColor: '#00ff88'
+                });
+                limparLogoInicial();
+                return;
+            }
+
+            if (file.size > MAX_LOGO_BYTES) {
+                const kbAtual = (file.size / 1024).toFixed(0);
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Arquivo acima do limite de 500 KB',
+                    text: `O arquivo selecionado tem ${kbAtual} KB. O limite máximo é 500 KB (ideal até 150 KB) para manter a TV rápida.`,
+                    background: '#111', color: '#fff', confirmButtonColor: '#00ff88'
+                });
+                limparLogoInicial();
+                return;
+            }
+
+            arquivoLogoSelecionado = file;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const wrap = document.getElementById('previa-logo-wrap');
+                const img = document.getElementById('previa-logo-img');
+                const info = document.getElementById('previa-logo-info');
+                if (img && e.target && e.target.result) img.src = e.target.result;
+                if (info) {
+                    const kb = (file.size / 1024).toFixed(1);
+                    const alertaPeso = file.size > 150 * 1024 ? ' • Acima do ideal (150 KB)' : ' • Tamanho ideal';
+                    info.textContent = `${kb} KB${alertaPeso}`;
+                }
+                if (wrap) wrap.style.display = 'flex';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function fazerUploadLogoInicial(userId, file) {
+            const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
+            const caminho = `logos/${userId}/logo_${Date.now()}.${ext}`;
+
+            const { error: uploadError } = await supabaseClient.storage
+                .from(BUCKET_MIDIA)
+                .upload(caminho, file, {
+                    contentType: file.type,
+                    upsert: false
+                });
+
+            if (uploadError) throw uploadError;
+
+            const { data: pubData } = supabaseClient.storage
+                .from(BUCKET_MIDIA)
+                .getPublicUrl(caminho);
+
+            return (pubData && pubData.publicUrl) ? pubData.publicUrl : './LOGO1.png';
+        }
 
         function alternarSenha() {
             const input = document.getElementById('senha');
@@ -131,6 +355,16 @@
             const email = document.getElementById('email').value.trim().toLowerCase();
             const senha = document.getElementById('senha').value;
 
+            if (escolhaLogoModo === 'agora' && arquivoLogoSelecionado && arquivoLogoSelecionado.size > MAX_LOGO_BYTES) {
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Logo excede 500 KB',
+                    text: 'Escolha um arquivo de até 500 KB ou selecione "Incluir depois (Padrão Boonus)".',
+                    background: '#111', color: '#fff', confirmButtonColor: '#00ff88'
+                });
+                return;
+            }
+
             btn.disabled = true;
             btn.textContent = 'Criando conta...';
 
@@ -144,6 +378,13 @@
                 if (authError) throw authError;
 
                 const userId = authData.user?.id;
+                let logoUrlFinal = './LOGO1.png';
+
+                if (userId && escolhaLogoModo === 'agora' && arquivoLogoSelecionado) {
+                    btn.textContent = 'Enviando logo...';
+                    logoUrlFinal = await fazerUploadLogoInicial(userId, arquivoLogoSelecionado);
+                }
+
                 if (userId) {
                     const { error: perfilError } = await supabaseClient
                         .from('ES_usuarios_perfis')
@@ -160,12 +401,20 @@
                     if (perfilError) {
                         console.warn('Aviso ao criar perfil inicial:', perfilError.message);
                     }
+
+                    if (logoUrlFinal !== './LOGO1.png') {
+                        try {
+                            localStorage.setItem('boonus_logo_inicial_pendente', logoUrlFinal);
+                        } catch (e) {}
+                    }
                 }
 
                 await Swal.fire({
                     icon: 'success',
                     title: 'Conta criada!',
-                    text: 'Agora você será direcionado para o painel, onde verificaremos convites ou o cadastro do seu escritório.',
+                    text: logoUrlFinal !== './LOGO1.png'
+                        ? 'Sua conta e logo foram preparados. Agora você será direcionado para o painel.'
+                        : 'Agora você será direcionado para o painel, onde verificaremos convites ou o cadastro do seu escritório.',
                     background: '#111', color: '#fff', confirmButtonColor: '#00ff88'
                 });
 
