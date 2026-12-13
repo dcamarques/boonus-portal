@@ -317,20 +317,6 @@
             gap: 18px;
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         }
-        .opps-text-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            font-size: 0.78rem;
-            font-weight: 800;
-            letter-spacing: 1.4px;
-            text-transform: uppercase;
-            color: var(--neon-color);
-            background: rgba(0, 255, 136, 0.1);
-            border: 1px solid rgba(0, 255, 136, 0.3);
-            padding: 5px 14px;
-            border-radius: 999px;
-        }
         .opps-text-title {
             font-size: clamp(1.55rem, 3.1vw, 2.85rem);
             font-weight: 800;
@@ -835,7 +821,7 @@
                 </div>
                 <div class="qr-text" id="qr-sidebar-text">QUER ANALISAR SUA<br>CARTEIRA HOJE?</div>
             </div>
-            <div class="version-tag">v: 4.8 (Realtime Opps + Macro Resilient)</div>
+            <div class="version-tag">v: 4.9 (Clean Text Opps)</div>
         </div>
     </div>
 
@@ -974,7 +960,6 @@
             } else {
                 container.innerHTML = `
                     <div class="opps-text-card">
-                        <span class="opps-text-badge"><span class="material-symbols-outlined" style="font-size:17px; color:var(--neon-color);">campaign</span> DESTAQUE DO ESCRITÓRIO</span>
                         <h3 class="opps-text-title">${escapeHtml(slide.titulo)}</h3>
                         ${slide.corpo ? `<p class="opps-text-body">${escapeHtml(slide.corpo)}</p>` : ''}
                     </div>
@@ -1323,7 +1308,6 @@
                 const response = await Promise.race([fetchPromise, timeoutPromise]);
                 let registroEscolhido = (response && response.data) ? response.data : null;
 
-                // Se abriu /tv puro (sem ?cliente=) e 'generic' não tem oportunidades, busca o primeiro registro com oportunidade
                 if (!temParamCliente && !registroTemOportunidade(registroEscolhido)) {
                     const { data: todosRows } = await supabaseClient
                         .from('tv_escritorios')
