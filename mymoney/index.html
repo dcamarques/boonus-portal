@@ -25,6 +25,7 @@
             --bg-color: #0f172a; --surface-color: #1e293b; --border-color: #334155;
             --text-primary: #f8fafc; --text-secondary: #94a3b8;
             --primary: #2563eb; --primary-hover: #1d4ed8;
+            --success: #10b981;
             --radius: 12px;
         }
 
@@ -51,6 +52,7 @@
         
         .btn-primary { width: 100%; padding: 1rem; border: none; border-radius: 8px; background: var(--primary); color: white; font-size: 16px; font-weight: 600; cursor: pointer; transition: 0.2s; margin-top: 0.5rem; }
         .btn-primary:hover { background: var(--primary-hover); }
+        .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
         
         .auth-links { margin-top: 1.5rem; display: flex; flex-direction: column; gap: 10px; text-align: center; }
         .auth-links a { color: var(--primary); text-decoration: none; font-size: 0.9rem; font-weight: 500; cursor: pointer; }
@@ -67,8 +69,8 @@
 
         <!-- Formulário de INÍCIO DE SESSÃO -->
         <form id="form-login" onsubmit="handleLogin(event)">
-            <div class="form-group"><label>E-mail</label><input type="email" id="login-email" required></div>
-            <div class="form-group"><label>Senha</label><input type="password" id="login-password" required></div>
+            <div class="form-group"><label>E-mail</label><input type="email" id="login-email" autocomplete="email" required></div>
+            <div class="form-group"><label>Senha</label><input type="password" id="login-password" autocomplete="current-password" required></div>
             <button type="submit" class="btn-primary" id="btn-login">Entrar</button>
             <div class="auth-links">
                 <a onclick="showForm('register')">Não tem conta? Criar agora</a>
@@ -78,8 +80,8 @@
 
         <!-- Formulário de CRIAÇÃO DE CONTA -->
         <form id="form-register" class="hidden" onsubmit="handleRegister(event)">
-            <div class="form-group"><label>Seu E-mail</label><input type="email" id="reg-email" required></div>
-            <div class="form-group"><label>Crie uma Senha</label><input type="password" id="reg-password" required minlength="6"></div>
+            <div class="form-group"><label>Seu E-mail</label><input type="email" id="reg-email" autocomplete="email" required></div>
+            <div class="form-group"><label>Crie uma Senha</label><input type="password" id="reg-password" autocomplete="new-password" required minlength="6"></div>
             <button type="submit" class="btn-primary" id="btn-reg">Criar Conta</button>
             <div class="auth-links"><a onclick="showForm('login')">Já tenho conta. Voltar</a></div>
         </form>
@@ -87,7 +89,7 @@
         <!-- Formulário de ESQUECI MINHA SENHA -->
         <form id="form-forgot" class="hidden" onsubmit="handleForgot(event)">
             <p style="text-align: left; margin-bottom: 1rem;">Digite seu e-mail para receber um link de recuperação seguro.</p>
-            <div class="form-group"><label>E-mail cadastrado</label><input type="email" id="forgot-email" required></div>
+            <div class="form-group"><label>E-mail cadastrado</label><input type="email" id="forgot-email" autocomplete="email" required></div>
             <button type="submit" class="btn-primary" id="btn-forgot">Enviar link de recuperação</button>
             <div class="auth-links"><a onclick="showForm('login')">Voltar ao Início</a></div>
         </form>
@@ -95,7 +97,7 @@
         <!-- Formulário de ATUALIZAR SENHA (Abre via Link do Email) -->
         <form id="form-update" class="hidden" onsubmit="handleUpdatePassword(event)">
             <p style="text-align: left; margin-bottom: 1rem; color: var(--success);">Autenticação verificada. Defina a nova credencial.</p>
-            <div class="form-group"><label>Nova Senha</label><input type="password" id="update-password" required minlength="6"></div>
+            <div class="form-group"><label>Nova Senha</label><input type="password" id="update-password" autocomplete="new-password" required minlength="6"></div>
             <button type="submit" class="btn-primary" id="btn-update">Salvar e Entrar</button>
         </form>
     </div>
@@ -103,7 +105,23 @@
     <script>
         const SUPABASE_URL = 'https://kafmnasrqcmbzvzaggap.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_k4w2E4ur7xJR6qd575inBA_sJoXqHoN';
+        // Opcional: endpoint seguro (Edge Function/Webhook) para espelhar cadastros no projeto do /corp
+        const CORP_SIGNUP_WEBHOOK_URL = '';
         const client = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        async function notifyCorpSignup(email, origem) {
+            if (!CORP_SIGNUP_WEBHOOK_URL) return;
+            try {
+                await fetch(CORP_SIGNUP_WEBHOOK_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: email.toLowerCase(), origem, projeto_id: 'mymoney' }),
+                    keepalive: true
+                });
+            } catch (_) {
+                // Não bloqueia o fluxo de entrada do usuário
+            }
+        }
 
         // Verifica se o usuário já tem sessão ativa e valida no Boonus Corp
         async function checkSession() {
@@ -122,7 +140,7 @@
         }
 
         // Intercepta o evento de clicar no link do e-mail de recuperação
-        client.auth.onAuthStateChange((event, session) => {
+        client.auth.onAuthStateChange((event) => {
             if (event === 'PASSWORD_RECOVERY') {
                 showForm('update');
             }
@@ -134,10 +152,10 @@
             document.getElementById('form-forgot').classList.add('hidden');
             document.getElementById('form-update').classList.add('hidden');
             
-            if(formType === 'login') { document.getElementById('form-login').classList.remove('hidden'); document.getElementById('subtitle').innerText = "Acesse seu orçamento compartilhado"; }
-            if(formType === 'register') { document.getElementById('form-register').classList.remove('hidden'); document.getElementById('subtitle').innerText = "Bem-vindo ao My Money"; }
-            if(formType === 'forgot') { document.getElementById('form-forgot').classList.remove('hidden'); document.getElementById('subtitle').innerText = "Recuperação de Acesso"; }
-            if(formType === 'update') { document.getElementById('form-update').classList.remove('hidden'); document.getElementById('subtitle').innerText = "Redefinir Senha"; }
+            if (formType === 'login') { document.getElementById('form-login').classList.remove('hidden'); document.getElementById('subtitle').innerText = "Acesse seu orçamento compartilhado"; }
+            if (formType === 'register') { document.getElementById('form-register').classList.remove('hidden'); document.getElementById('subtitle').innerText = "Bem-vindo ao My Money"; }
+            if (formType === 'forgot') { document.getElementById('form-forgot').classList.remove('hidden'); document.getElementById('subtitle').innerText = "Recuperação de Acesso"; }
+            if (formType === 'update') { document.getElementById('form-update').classList.remove('hidden'); document.getElementById('subtitle').innerText = "Redefinir Senha"; }
         }
 
         async function handleLogin(e) {
@@ -146,9 +164,9 @@
             btn.innerText = "Entrando...";
             btn.disabled = true;
 
-            const email = document.getElementById('login-email').value.trim();
+            const email = document.getElementById('login-email').value.trim().toLowerCase();
             const { error } = await client.auth.signInWithPassword({
-                email: email,
+                email,
                 password: document.getElementById('login-password').value
             });
 
@@ -174,32 +192,65 @@
         }
 
         async function handleRegister(e) {
-            e.preventDefault(); const btn = document.getElementById('btn-reg'); btn.innerText = "Criando conta..."; btn.disabled = true;
+            e.preventDefault();
+            const btn = document.getElementById('btn-reg');
+            btn.innerText = "Criando conta...";
+            btn.disabled = true;
+
+            const email = document.getElementById('reg-email').value.trim().toLowerCase();
             const { error } = await client.auth.signUp({
-                email: document.getElementById('reg-email').value.trim(),
+                email,
                 password: document.getElementById('reg-password').value
             });
-            if (error) { alert("Erro ao criar conta: " + error.message); btn.innerText = "Criar Conta"; btn.disabled = false; } 
-            else { window.location.replace('dashboard.html'); } // Entra direto graças ao Trigger SQL
+
+            if (error) {
+                alert("Erro ao criar conta: " + error.message);
+                btn.innerText = "Criar Conta";
+                btn.disabled = false;
+                return;
+            }
+
+            await notifyCorpSignup(email, 'mymoney_signup');
+            window.location.replace('dashboard.html');
         }
 
         async function handleForgot(e) {
-            e.preventDefault(); const btn = document.getElementById('btn-forgot'); btn.innerText = "Enviando..."; btn.disabled = true;
-            const email = document.getElementById('forgot-email').value.trim();
+            e.preventDefault();
+            const btn = document.getElementById('btn-forgot');
+            btn.innerText = "Enviando...";
+            btn.disabled = true;
+
+            const email = document.getElementById('forgot-email').value.trim().toLowerCase();
             const { error } = await client.auth.resetPasswordForEmail(email, {
                 redirectTo: window.location.origin + window.location.pathname
             });
-            if (error) { alert("Erro: " + error.message); } 
-            else { alert("✅ Se o e-mail existir em nossa base, você receberá um link de recuperação em instantes."); showForm('login'); }
-            btn.innerText = "Enviar link de recuperação"; btn.disabled = false;
+            if (error) {
+                alert("Erro: " + error.message);
+            } else {
+                alert("✅ Se o e-mail existir em nossa base, você receberá um link de recuperação em instantes.");
+                showForm('login');
+            }
+            btn.innerText = "Enviar link de recuperação";
+            btn.disabled = false;
         }
 
         async function handleUpdatePassword(e) {
-            e.preventDefault(); const btn = document.getElementById('btn-update'); btn.innerText = "Salvando..."; btn.disabled = true;
+            e.preventDefault();
+            const btn = document.getElementById('btn-update');
+            btn.innerText = "Salvando...";
+            btn.disabled = true;
+
             const newPassword = document.getElementById('update-password').value;
             const { error } = await client.auth.updateUser({ password: newPassword });
-            if (error) { alert("Erro ao atualizar: " + error.message); btn.innerText = "Salvar e Entrar"; btn.disabled = false; } 
-            else { alert("Senha atualizada com sucesso!"); window.location.replace('dashboard.html'); }
+            if (error) {
+                alert("Erro ao atualizar: " + error.message);
+                btn.innerText = "Salvar e Entrar";
+                btn.disabled = false;
+                return;
+            }
+
+            alert("Senha atualizada com sucesso!");
+            window.location.replace('dashboard.html');
         }
 
         window.addEventListener('DOMContentLoaded', checkSession);
