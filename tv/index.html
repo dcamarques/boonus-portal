@@ -821,7 +821,7 @@
                 </div>
                 <div class="qr-text" id="qr-sidebar-text">QUER ANALISAR SUA<br>CARTEIRA HOJE?</div>
             </div>
-            <div class="version-tag">v: 5.0 (B3 Filtro Líquido)</div>
+            <div class="version-tag">v: 5.1 (B3 + Auto-Sync 60m)</div>
         </div>
     </div>
 
@@ -845,6 +845,8 @@
         let newsIdx = 0;
         let wakeLock = null;
         let shouldRefresh = false;
+        let lastHtmlSignature = null;
+        const TICKER_CACHE_KEY = 'boonus_last_ticker_html_v5_1';
 
         let oppsQueue = [];
         let oppsSlideIdx = 0;
@@ -1368,7 +1370,7 @@
             const tickerEl = document.getElementById('stock-ticker');
             if (!tickerEl) return;
             try {
-                const cachedRaw = localStorage.getItem('boonus_last_ticker_html');
+                const cachedRaw = localStorage.getItem(TICKER_CACHE_KEY);
                 if (cachedRaw) {
                     const closedTag = `<span class="stock-item"><span class="ticker-badge">Último Pregão</span></span>`;
                     tickerEl.innerHTML = closedTag + cachedRaw + closedTag + cachedRaw;
@@ -1417,7 +1419,6 @@
                         const topAltas = actions.slice(0, 10);
                         const topBaixas = actions.slice(-10).reverse();
 
-                        // Evita duplicar o mesmo papel caso o retorno traga menos de 20 ativos da lista
                         const seenTickers = new Set(topAltas.map(s => s.stock));
                         const baixasSemDuplicar = topBaixas.filter(s => !seenTickers.has(s.stock));
 
@@ -1432,7 +1433,7 @@
                         });
 
                         if (hasLiveMovement && tickerHtml) {
-                            try { localStorage.setItem('boonus_last_ticker_html', tickerHtml); } catch (e) {}
+                            try { localStorage.setItem(TICKER_CACHE_KEY, tickerHtml); } catch (e) {}
                             document.getElementById('stock-ticker').innerHTML = tickerHtml + tickerHtml;
                             return;
                         }
@@ -1877,6 +1878,18 @@
                 }
             }
         }
+
+        async function checkForCodeUpdate() {
+            try {
+                const res = await fetch(`./index.html?cb=${Date.now()}`, { cache: 'no-store' });
+                if (!res.ok) return;
+                const signature = res.headers.get('etag') || res.headers.get('last-modified') || (await res.text()).length;
+                if (lastHtmlSignature && signature !== lastHtmlSignature) {
+                    shouldRefresh = true;
+                }
+                lastHtmlSignature = signature;
+            } catch (e) {}
+        }
         
         function hasContent(blockId) {
             if (blockId === 'block-pulse') return true;
@@ -1998,7 +2011,9 @@
             clearTimeout(cycleTimeout);
             try {
                 if (bIdx === blocks.length - 1 && shouldRefresh) {
-                    window.location.reload();
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('v', String(Date.now()));
+                    window.location.replace(url.toString());
                     return;
                 }
 
@@ -2060,12 +2075,12 @@
                     if (document.visibilityState === 'visible') {
                         loadTenantConfig().then(() => fetchOpportunities());
                         fetchMacro();
+                        checkForCodeUpdate();
                     }
                 });
 
-                setTimeout(() => {
-                    shouldRefresh = true;
-                }, 3 * 60 * 60 * 1000);
+                checkForCodeUpdate();
+                setInterval(checkForCodeUpdate, 60 * 60 * 1000);
 
                 restoreLastSessionTicker();
                 restaurarCacheTaxasFixas();
