@@ -821,7 +821,7 @@
                 </div>
                 <div class="qr-text" id="qr-sidebar-text">QUER ANALISAR SUA<br>CARTEIRA HOJE?</div>
             </div>
-            <div class="version-tag">v: 4.9 (Clean Text Opps)</div>
+            <div class="version-tag">v: 5.0 (B3 Filtro Líquido)</div>
         </div>
     </div>
 
@@ -850,6 +850,19 @@
         let oppsSlideIdx = 0;
         let activeTenantSlug = 'generic';
         let realtimeChannel = null;
+
+        // Lista de ações líquidas da B3 (evita micro-caps/small caps sem liquidez e ativos fora da B3)
+        const B3_LIQUID_STOCKS = new Set([
+            'ABEV3','ALOS3','ALPA4','ASAI3','AURE3','AZUL4','B3SA3','BBAS3','BBDC3','BBDC4',
+            'BBSE3','BEEF3','BHIA3','BPAC11','BRAP4','BRAV3','BRFS3','BRKM5','CCRO3','CMIG4',
+            'CMIN3','COGN3','CPFE3','CPLE6','CRFB3','CSAN3','CSNA3','CVCB3','CYRE3','DIRR3',
+            'ELET3','ELET6','EMBR3','ENEV3','ENGI11','EQTL3','EZTC3','FLRY3','GGBR4','GOAU4',
+            'HAPV3','HYPE3','IGTI11','IRBR3','ISAE4','ITSA4','ITUB4','JBSS3','KLBN11','LREN3',
+            'LWSA3','MGLU3','MRFG3','MRVE3','MULT3','NTCO3','PCAR3','PETR3','PETR4','PETZ3',
+            'PRIO3','PSSA3','RADL3','RAIL3','RAIZ4','RDOR3','RECV3','RENT3','SANB11','SBSP3',
+            'SLCE3','SMTO3','STBP3','SUZB3','TAEE11','TIMS3','TOTS3','TRPL4','UGPA3','USIM5',
+            'VALE3','VAMO3','VBBR3','VIVT3','WEGE3','YDUQ3'
+        ]);
 
         let marketSnapshot = {
             selic: null,
@@ -1387,20 +1400,38 @@
                 if (!res.ok) throw new Error("Lim.");
                 const data = await res.json();
                 if (data && Array.isArray(data.stocks) && data.stocks.length > 0) {
-                    const actions = data.stocks.filter(s => /^[A-Z]{4}[3456]$/.test(s.stock) && typeof s.change === 'number' && !isNaN(s.change));
+                    const actions = data.stocks
+                        .filter(s => {
+                            if (!s || typeof s.stock !== 'string') return false;
+                            const ticker = s.stock.trim().toUpperCase();
+                            const isB3Ticker = B3_LIQUID_STOCKS.has(ticker);
+                            const hasValidChange = typeof s.change === 'number' && !isNaN(s.change);
+                            const hasValidClose = s.close === undefined || (typeof s.close === 'number' && s.close > 0);
+                            const hasVolume = s.volume === undefined || (typeof s.volume === 'number' && s.volume > 0);
+                            return isB3Ticker && hasValidChange && hasValidClose && hasVolume;
+                        })
+                        .sort((a, b) => b.change - a.change);
+
                     if (actions.length > 0) {
                         const hasLiveMovement = actions.some(s => Math.abs(s.change) > 0);
+                        const topAltas = actions.slice(0, 10);
+                        const topBaixas = actions.slice(-10).reverse();
+
+                        // Evita duplicar o mesmo papel caso o retorno traga menos de 20 ativos da lista
+                        const seenTickers = new Set(topAltas.map(s => s.stock));
+                        const baixasSemDuplicar = topBaixas.filter(s => !seenTickers.has(s.stock));
+
                         let tickerHtml = '';
-                        actions.slice(0,10).forEach(s => {
+                        topAltas.forEach(s => {
                             const isUp = s.change >= 0;
                             tickerHtml += `<span class="stock-item">${s.stock} <span class="${isUp ? 'up' : 'down'}">${isUp ? '▲' : '▼'} ${Math.abs(s.change).toFixed(2)}%</span></span>`;
                         });
-                        actions.slice(-10).reverse().forEach(s => {
+                        baixasSemDuplicar.forEach(s => {
                             const isUp = s.change >= 0;
                             tickerHtml += `<span class="stock-item">${s.stock} <span class="${isUp ? 'up' : 'down'}">${isUp ? '▲' : '▼'} ${Math.abs(s.change).toFixed(2)}%</span></span>`;
                         });
 
-                        if (hasLiveMovement) {
+                        if (hasLiveMovement && tickerHtml) {
                             try { localStorage.setItem('boonus_last_ticker_html', tickerHtml); } catch (e) {}
                             document.getElementById('stock-ticker').innerHTML = tickerHtml + tickerHtml;
                             return;
