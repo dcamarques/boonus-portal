@@ -8,11 +8,11 @@
 
         if (path.includes('/agenda')) return 'agenda';
         if (host.startsWith('tv.') || path.startsWith('/tv')) return 'tv';
-        if (path.startsWith('/app')) return 'app';
-        if (path.startsWith('/credito')) return 'credito';
-        if (path.startsWith('/multiativos')) return 'multiativos';
-        if (path.startsWith('/mymoney')) return 'mymoney';
-        if (path.startsWith('/corp')) return 'corp';
+        if (path.includes('/app')) return 'app';
+        if (path.includes('/credito')) return 'credito';
+        if (path.includes('/multiativos')) return 'multiativos';
+        if (path.includes('/mymoney')) return 'mymoney';
+        if (path.includes('/corp')) return 'corp';
 
         return 'portal';
     }
@@ -68,7 +68,8 @@
                     'Content-Type': 'application/json',
                     'Prefer': 'return=minimal'
                 },
-                body: JSON.stringify(payload)
+                body: JSON.stringify(payload),
+                keepalive: true
             });
         } catch (_) {
             // Falha silenciosa
@@ -83,13 +84,38 @@
     }
 
     window.BoonusTracker = {
-        // Apenas registra o acesso autenticado (Nível 1)
         logAuth: function (tipo, email, projetoId) {
             const validTipo = (tipo === 'assinante' || tipo === 'usuario') ? tipo : 'usuario';
             sendLog({ tipo: validTipo, email: email, projetoId: projetoId || detectProject() });
         },
 
-        // Valida assinatura/prazo + registra o acesso se aprovado (Nível 1 + Nível 2)
+        registrarAssinanteDegustacao: async function (email, projetoId, nome, origem) {
+            const cleanEmail = String(email || '').trim().toLowerCase();
+            if (!cleanEmail) return { ok: false, motivo: 'email_vazio' };
+            const proj = projetoId || detectProject();
+            try {
+                const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/corp_registrar_assinante_degustacao`, {
+                    method: 'POST',
+                    headers: {
+                        'apikey': SUPABASE_KEY,
+                        'Authorization': `Bearer ${SUPABASE_KEY}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        p_email: cleanEmail,
+                        p_projeto_id: proj,
+                        p_nome: nome || null,
+                        p_origem: origem || 'signup'
+                    }),
+                    keepalive: true
+                });
+                if (!res.ok) return { ok: false, motivo: 'rpc_error' };
+                return await res.json();
+            } catch (_) {
+                return { ok: false, motivo: 'network_error' };
+            }
+        },
+
         validarELogar: async function (email, projetoId) {
             const proj = projetoId || detectProject();
             try {
