@@ -22,24 +22,46 @@
 
     <style>
         :root {
-            --bg-color: #0f172a; --surface-color: #1e293b; --border-color: #334155;
-            --text-primary: #f8fafc; --text-secondary: #94a3b8;
-            --primary: #2563eb; --primary-hover: #1d4ed8;
+            --bg-color: #0f172a;
+            --surface-color: #1e293b;
+            --border-color: #334155;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
             --success: #10b981;
             --radius: 12px;
         }
 
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; touch-action: manipulation; }
-        
-        /* O cálculo max() garante que a tela respeite o Safe Area do iPhone, mas mantenha 1rem de borda em navegadores normais */
-        body { 
-            background-color: var(--bg-color); color: var(--text-primary); 
-            display: flex; justify-content: center; align-items: center; 
-            min-height: 100dvh; 
-            padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); 
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            touch-action: manipulation;
         }
         
-        .auth-container { background: var(--surface-color); padding: 2.5rem 2rem; border-radius: var(--radius); border: 1px solid var(--border-color); width: 100%; max-width: 400px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+        /* O cálculo max() garante que a tela respeite o Safe Area do iPhone, mas mantenha 1rem de borda em navegadores normais */
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100dvh;
+            padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+        }
+        
+        .auth-container {
+            background: var(--surface-color);
+            padding: 2.5rem 2rem;
+            border-radius: var(--radius);
+            border: 1px solid var(--border-color);
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+        }
+
         .auth-container h1 { text-align: center; margin-bottom: 0.5rem; font-size: 1.8rem; }
         .auth-container p { text-align: center; color: var(--text-secondary); margin-bottom: 2rem; font-size: 0.9rem; }
         
@@ -47,10 +69,32 @@
         .form-group label { display: block; margin-bottom: 0.5rem; font-size: 0.85rem; color: var(--text-secondary); }
         
         /* font-size: 16px bloqueia o zoom nativo do iOS / -webkit-appearance remove estilos padrão da Apple */
-        .form-group input { width: 100%; padding: 0.85rem; background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 8px; color: var(--text-primary); font-size: 16px; outline: none; -webkit-appearance: none; }
+        .form-group input {
+            width: 100%;
+            padding: 0.85rem;
+            background: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 16px;
+            outline: none;
+            -webkit-appearance: none;
+        }
         .form-group input:focus { border-color: var(--primary); }
         
-        .btn-primary { width: 100%; padding: 1rem; border: none; border-radius: 8px; background: var(--primary); color: white; font-size: 16px; font-weight: 600; cursor: pointer; transition: 0.2s; margin-top: 0.5rem; }
+        .btn-primary {
+            width: 100%;
+            padding: 1rem;
+            border: none;
+            border-radius: 8px;
+            background: var(--primary);
+            color: #fff;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            margin-top: 0.5rem;
+        }
         .btn-primary:hover { background: var(--primary-hover); }
         .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
         
@@ -102,36 +146,37 @@
         </form>
     </div>
 
+    <script src="https://boonus.app.br/boonus-tracker.js" defer></script>
     <script>
         const SUPABASE_URL = 'https://kafmnasrqcmbzvzaggap.supabase.co';
         const SUPABASE_KEY = 'sb_publishable_k4w2E4ur7xJR6qd575inBA_sJoXqHoN';
-        // Opcional: endpoint seguro (Edge Function/Webhook) para espelhar cadastros no projeto do /corp
-        const CORP_SIGNUP_WEBHOOK_URL = '';
-        const client = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+        const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-        async function notifyCorpSignup(email, origem) {
-            if (!CORP_SIGNUP_WEBHOOK_URL) return;
-            try {
-                await fetch(CORP_SIGNUP_WEBHOOK_URL, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email: email.toLowerCase(), origem, projeto_id: 'mymoney' }),
-                    keepalive: true
-                });
-            } catch (_) {
-                // Não bloqueia o fluxo de entrada do usuário
-            }
+        function waitForTracker(timeoutMs = 1500) {
+            return new Promise((resolve) => {
+                if (window.BoonusTracker) return resolve(window.BoonusTracker);
+                const start = Date.now();
+                const timer = setInterval(() => {
+                    if (window.BoonusTracker) {
+                        clearInterval(timer);
+                        resolve(window.BoonusTracker);
+                    } else if (Date.now() - start >= timeoutMs) {
+                        clearInterval(timer);
+                        resolve(null);
+                    }
+                }, 50);
+            });
         }
 
-        // Verifica se o usuário já tem sessão ativa e valida no Boonus Corp
         async function checkSession() {
             const { data: { session } } = await client.auth.getSession();
             if (session && session.user && session.user.email) {
-                if (window.BoonusTracker && typeof window.BoonusTracker.validarELogar === 'function') {
-                    const check = await window.BoonusTracker.validarELogar(session.user.email, 'mymoney');
-                    if (check && !check.permitido) {
+                const tracker = await waitForTracker();
+                if (tracker && typeof tracker.validarELogar === 'function') {
+                    const check = await tracker.validarELogar(session.user.email, 'mymoney');
+                    if (check && check.permitido === false) {
                         await client.auth.signOut();
-                        alert(check.motivo || "Acesso não liberado para este projeto.");
+                        alert(check.motivo || 'Acesso não liberado para este projeto.');
                         return;
                     }
                 }
@@ -139,7 +184,6 @@
             }
         }
 
-        // Intercepta o evento de clicar no link do e-mail de recuperação
         client.auth.onAuthStateChange((event) => {
             if (event === 'PASSWORD_RECOVERY') {
                 showForm('update');
@@ -151,17 +195,29 @@
             document.getElementById('form-register').classList.add('hidden');
             document.getElementById('form-forgot').classList.add('hidden');
             document.getElementById('form-update').classList.add('hidden');
-            
-            if (formType === 'login') { document.getElementById('form-login').classList.remove('hidden'); document.getElementById('subtitle').innerText = "Acesse seu orçamento compartilhado"; }
-            if (formType === 'register') { document.getElementById('form-register').classList.remove('hidden'); document.getElementById('subtitle').innerText = "Bem-vindo ao My Money"; }
-            if (formType === 'forgot') { document.getElementById('form-forgot').classList.remove('hidden'); document.getElementById('subtitle').innerText = "Recuperação de Acesso"; }
-            if (formType === 'update') { document.getElementById('form-update').classList.remove('hidden'); document.getElementById('subtitle').innerText = "Redefinir Senha"; }
+
+            if (formType === 'login') {
+                document.getElementById('form-login').classList.remove('hidden');
+                document.getElementById('subtitle').innerText = 'Acesse seu orçamento compartilhado';
+            }
+            if (formType === 'register') {
+                document.getElementById('form-register').classList.remove('hidden');
+                document.getElementById('subtitle').innerText = 'Bem-vindo ao My Money';
+            }
+            if (formType === 'forgot') {
+                document.getElementById('form-forgot').classList.remove('hidden');
+                document.getElementById('subtitle').innerText = 'Recuperação de Acesso';
+            }
+            if (formType === 'update') {
+                document.getElementById('form-update').classList.remove('hidden');
+                document.getElementById('subtitle').innerText = 'Redefinir Senha';
+            }
         }
 
         async function handleLogin(e) {
             e.preventDefault();
             const btn = document.getElementById('btn-login');
-            btn.innerText = "Entrando...";
+            btn.innerText = 'Entrando...';
             btn.disabled = true;
 
             const email = document.getElementById('login-email').value.trim().toLowerCase();
@@ -171,18 +227,19 @@
             });
 
             if (error) {
-                alert("Erro ao entrar: Verifique suas credenciais.");
-                btn.innerText = "Entrar";
+                alert('Erro ao entrar: Verifique suas credenciais.');
+                btn.innerText = 'Entrar';
                 btn.disabled = false;
                 return;
             }
 
-            if (window.BoonusTracker && typeof window.BoonusTracker.validarELogar === 'function') {
-                const check = await window.BoonusTracker.validarELogar(email, 'mymoney');
-                if (check && !check.permitido) {
+            const tracker = await waitForTracker();
+            if (tracker && typeof tracker.validarELogar === 'function') {
+                const check = await tracker.validarELogar(email, 'mymoney');
+                if (check && check.permitido === false) {
                     await client.auth.signOut();
-                    alert(check.motivo || "Acesso não liberado para este projeto.");
-                    btn.innerText = "Entrar";
+                    alert(check.motivo || 'Acesso não liberado para este projeto.');
+                    btn.innerText = 'Entrar';
                     btn.disabled = false;
                     return;
                 }
@@ -194,30 +251,42 @@
         async function handleRegister(e) {
             e.preventDefault();
             const btn = document.getElementById('btn-reg');
-            btn.innerText = "Criando conta...";
+            btn.innerText = 'Criando conta...';
             btn.disabled = true;
 
             const email = document.getElementById('reg-email').value.trim().toLowerCase();
-            const { error } = await client.auth.signUp({
+            const { data, error } = await client.auth.signUp({
                 email,
                 password: document.getElementById('reg-password').value
             });
 
             if (error) {
-                alert("Erro ao criar conta: " + error.message);
-                btn.innerText = "Criar Conta";
+                alert('Erro ao criar conta: ' + error.message);
+                btn.innerText = 'Criar Conta';
                 btn.disabled = false;
                 return;
             }
 
-            await notifyCorpSignup(email, 'mymoney_signup');
+            const tracker = await waitForTracker();
+            if (tracker && typeof tracker.registrarAssinanteDegustacao === 'function') {
+                await tracker.registrarAssinanteDegustacao(email, 'mymoney', null, 'mymoney_signup');
+            }
+
+            if (!data || !data.session) {
+                alert('Conta criada! Verifique seu e-mail para confirmar o cadastro e depois faça login.');
+                showForm('login');
+                btn.innerText = 'Criar Conta';
+                btn.disabled = false;
+                return;
+            }
+
             window.location.replace('dashboard.html');
         }
 
         async function handleForgot(e) {
             e.preventDefault();
             const btn = document.getElementById('btn-forgot');
-            btn.innerText = "Enviando...";
+            btn.innerText = 'Enviando...';
             btn.disabled = true;
 
             const email = document.getElementById('forgot-email').value.trim().toLowerCase();
@@ -225,36 +294,35 @@
                 redirectTo: window.location.origin + window.location.pathname
             });
             if (error) {
-                alert("Erro: " + error.message);
+                alert('Erro: ' + error.message);
             } else {
-                alert("✅ Se o e-mail existir em nossa base, você receberá um link de recuperação em instantes.");
+                alert('Se o e-mail existir em nossa base, você receberá um link de recuperação em instantes.');
                 showForm('login');
             }
-            btn.innerText = "Enviar link de recuperação";
+            btn.innerText = 'Enviar link de recuperação';
             btn.disabled = false;
         }
 
         async function handleUpdatePassword(e) {
             e.preventDefault();
             const btn = document.getElementById('btn-update');
-            btn.innerText = "Salvando...";
+            btn.innerText = 'Salvando...';
             btn.disabled = true;
 
             const newPassword = document.getElementById('update-password').value;
             const { error } = await client.auth.updateUser({ password: newPassword });
             if (error) {
-                alert("Erro ao atualizar: " + error.message);
-                btn.innerText = "Salvar e Entrar";
+                alert('Erro ao atualizar: ' + error.message);
+                btn.innerText = 'Salvar e Entrar';
                 btn.disabled = false;
                 return;
             }
 
-            alert("Senha atualizada com sucesso!");
+            alert('Senha atualizada com sucesso!');
             window.location.replace('dashboard.html');
         }
 
         window.addEventListener('DOMContentLoaded', checkSession);
     </script>
-    <script src="https://boonus.app.br/boonus-tracker.js" defer></script>
 </body>
 </html>
