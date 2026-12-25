@@ -4,24 +4,29 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Boonus | Portal de Soluções</title>
-    
+
     <!-- Meta Tags para WhatsApp e Redes Sociais -->
     <meta property="og:title" content="Boonus | Portal de Soluções">
-    <meta property="og:description" content="Portal central de serviços, ferramentas analíticas e soluções integradas.">
+    <meta property="og:description" content="Soluções para escritórios de investimentos e ferramentas de gestão financeira para pessoas físicas.">
     <meta property="og:image" content="https://boonus.app.br/LOGO-ZAP.png">
     <meta property="og:url" content="https://boonus.app.br/">
     <meta property="og:type" content="website">
 
     <style>
         :root {
-            --bg: #0f172a;
-            --card-bg: #1e293b;
-            --card-border: #334155;
+            --bg: #070b14;
+            --bg-elevated: #0d1424;
+            --card-bg: #121b2e;
+            --card-b2b-bg: linear-gradient(160deg, rgba(16, 185, 129, 0.08) 0%, rgba(18, 27, 46, 0.96) 55%);
+            --card-border: rgba(148, 163, 184, 0.18);
+            --card-b2b-border: rgba(16, 185, 129, 0.36);
             --text-primary: #f8fafc;
             --text-secondary: #94a3b8;
+            --gold: #eab308;
+            --neon: #10b981;
+            --neon-hover: #059669;
             --accent: #2563eb;
             --accent-hover: #1d4ed8;
-            --neon: #10b981;
             --badge-active: #059669;
             --badge-soon: #d97706;
         }
@@ -34,129 +39,221 @@
         }
 
         body {
-            background-color: var(--bg);
+            background: radial-gradient(circle at 50% -10%, rgba(234, 179, 8, 0.09), transparent 45%), var(--bg);
             color: var(--text-primary);
             min-height: 100vh;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            padding: 2.5rem 1.5rem;
+            padding: 2.5rem 1.5rem 2rem;
         }
 
         .container {
-            max-width: 1040px;
+            max-width: 1060px;
             margin: 0 auto;
             width: 100%;
         }
 
         header {
             text-align: center;
-            margin-bottom: 2.5rem;
+            margin-bottom: 2.75rem;
         }
 
         .logo-img {
             max-width: 260px;
             height: auto;
-            margin-bottom: 1.25rem;
+            margin: 0 auto 1.25rem;
             display: block;
-            margin-left: auto;
-            margin-right: auto;
         }
 
         .subtitle {
             color: var(--text-secondary);
-            font-size: 1.1rem;
-            max-width: 640px;
-            margin: 0 auto 1.75rem auto;
+            font-size: 1.08rem;
+            max-width: 660px;
+            margin: 0 auto 1.75rem;
             line-height: 1.6;
         }
 
         .hero-cta-box {
-            background: linear-gradient(135deg, rgba(37, 99, 235, 0.16), rgba(16, 185, 129, 0.12));
-            border: 1px solid rgba(148, 163, 184, 0.25);
-            border-radius: 14px;
-            padding: 1.5rem;
-            max-width: 780px;
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(18, 27, 46, 0.92) 60%, rgba(234, 179, 8, 0.08));
+            border: 1px solid rgba(16, 185, 129, 0.32);
+            border-radius: 16px;
+            padding: 1.65rem 1.75rem;
+            max-width: 860px;
             margin: 0 auto;
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 1rem;
+            gap: 1.25rem;
             text-align: left;
+            box-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.75);
+        }
+
+        .hero-kicker {
+            display: inline-block;
+            font-size: 0.74rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--gold);
+            margin-bottom: 0.45rem;
         }
 
         .hero-cta-title {
-            font-size: 1.05rem;
+            font-size: 1.18rem;
             font-weight: 700;
             color: #ffffff;
-            margin-bottom: 0.3rem;
+            margin-bottom: 0.35rem;
         }
 
         .hero-cta-desc {
-            font-size: 0.9rem;
+            font-size: 0.94rem;
             color: #cbd5e1;
-            line-height: 1.45;
+            line-height: 1.5;
+            max-width: 500px;
         }
 
         .hero-cta-actions {
             display: flex;
-            gap: 0.75rem;
-            flex-wrap: wrap;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0.6rem;
+            min-width: 220px;
         }
 
         .btn-cta-main {
             background-color: var(--neon);
-            color: #06281e;
+            color: #052319;
             text-decoration: none;
-            padding: 0.7rem 1.2rem;
-            border-radius: 8px;
+            padding: 0.8rem 1.25rem;
+            border-radius: 9px;
             font-weight: 700;
-            font-size: 0.9rem;
-            transition: opacity 0.2s ease;
+            font-size: 0.94rem;
+            text-align: center;
+            transition: background-color 0.2s ease, transform 0.2s ease;
         }
 
         .btn-cta-main:hover {
-            opacity: 0.9;
+            background-color: #34d399;
+            transform: translateY(-1px);
         }
 
         .btn-cta-ghost {
-            background-color: rgba(15, 23, 42, 0.7);
+            background-color: rgba(7, 11, 20, 0.72);
             color: #f8fafc;
-            border: 1px solid #475569;
+            border: 1px solid rgba(148, 163, 184, 0.35);
             text-decoration: none;
-            padding: 0.7rem 1.15rem;
-            border-radius: 8px;
+            padding: 0.72rem 1.15rem;
+            border-radius: 9px;
             font-weight: 600;
             font-size: 0.9rem;
+            text-align: center;
             transition: border-color 0.2s ease;
         }
 
         .btn-cta-ghost:hover {
-            border-color: #94a3b8;
+            border-color: var(--gold);
         }
 
-        .grid {
+        .hero-pf-link {
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+            text-align: center;
+            text-decoration: none;
+        }
+
+        .hero-pf-link:hover {
+            color: var(--text-primary);
+            text-decoration: underline;
+        }
+
+        .section-block {
+            margin-bottom: 3rem;
+        }
+
+        .section-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-bottom: 1.25rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid var(--card-border);
+        }
+
+        .section-title-group {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+        }
+
+        .section-tag {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.7px;
+            padding: 0.24rem 0.6rem;
+            border-radius: 999px;
+            background: rgba(234, 179, 8, 0.14);
+            color: var(--gold);
+            border: 1px solid rgba(234, 179, 8, 0.32);
+        }
+
+        .section-tag-pf {
+            background: rgba(148, 163, 184, 0.14);
+            color: #cbd5e1;
+            border-color: rgba(148, 163, 184, 0.28);
+        }
+
+        .section-title {
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .section-subtitle {
+            font-size: 0.92rem;
+            color: var(--text-secondary);
+        }
+
+        .grid-office {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 1.5rem;
+        }
+
+        .grid-pf {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 1.25rem;
         }
 
         .card {
             background-color: var(--card-bg);
             border: 1px solid var(--card-border);
-            border-radius: 12px;
-            padding: 1.75rem;
+            border-radius: 14px;
+            padding: 1.65rem;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
             transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
         }
 
+        .card-office {
+            background: var(--card-b2b-bg);
+            border-color: var(--card-b2b-border);
+        }
+
         .card:hover {
-            transform: translateY(-4px);
-            border-color: #475569;
-            box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.5);
+            transform: translateY(-3px);
+            border-color: rgba(226, 232, 240, 0.38);
+            box-shadow: 0 14px 28px -14px rgba(0, 0, 0, 0.65);
+        }
+
+        .card-office:hover {
+            border-color: var(--neon);
         }
 
         .card-header {
@@ -171,9 +268,9 @@
         }
 
         .badge {
-            font-size: 0.75rem;
-            font-weight: 600;
-            padding: 0.25rem 0.6rem;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 0.25rem 0.65rem;
             border-radius: 9999px;
             text-transform: uppercase;
             letter-spacing: 0.5px;
@@ -192,27 +289,37 @@
         }
 
         .card h2 {
-            font-size: 1.3rem;
+            font-size: 1.25rem;
             margin-bottom: 0.5rem;
             color: #ffffff;
         }
 
         .card p {
             color: var(--text-secondary);
-            font-size: 0.95rem;
-            line-height: 1.5;
-            margin-bottom: 1.75rem;
+            font-size: 0.94rem;
+            line-height: 1.55;
+            margin-bottom: 1.5rem;
         }
 
         .btn {
             display: inline-block;
             text-align: center;
             text-decoration: none;
-            padding: 0.75rem 1.25rem;
-            border-radius: 8px;
+            padding: 0.78rem 1.2rem;
+            border-radius: 9px;
             font-weight: 600;
-            font-size: 0.95rem;
-            transition: background-color 0.2s ease;
+            font-size: 0.94rem;
+            transition: background-color 0.2s ease, opacity 0.2s ease;
+        }
+
+        .btn-office {
+            background-color: var(--neon);
+            color: #052319;
+            font-weight: 700;
+        }
+
+        .btn-office:hover {
+            background-color: #34d399;
         }
 
         .btn-primary {
@@ -225,18 +332,53 @@
         }
 
         .btn-disabled {
-            background-color: #334155;
+            background-color: #243047;
             color: #64748b;
             cursor: not-allowed;
         }
 
+        .office-note {
+            margin-top: 1.15rem;
+            padding: 0.95rem 1.2rem;
+            border-radius: 10px;
+            background: rgba(13, 20, 36, 0.85);
+            border: 1px dashed rgba(234, 179, 8, 0.35);
+            color: #cbd5e1;
+            font-size: 0.88rem;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+        }
+
+        .office-note strong {
+            color: var(--gold);
+        }
+
+        .office-note a {
+            color: #34d399;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .office-note a:hover {
+            text-decoration: underline;
+        }
+
         footer {
             text-align: center;
-            margin-top: 4rem;
+            margin-top: 2.5rem;
             padding-top: 1.5rem;
             border-top: 1px solid var(--card-border);
             color: var(--text-secondary);
             font-size: 0.85rem;
+        }
+
+        @media (max-width: 780px) {
+            .grid-office {
+                grid-template-columns: 1fr;
+            }
         }
 
         @media (max-width: 640px) {
@@ -245,10 +387,7 @@
                 align-items: stretch;
             }
             .hero-cta-actions {
-                flex-direction: column;
-            }
-            .btn-cta-main, .btn-cta-ghost {
-                text-align: center;
+                min-width: 0;
             }
         }
     </style>
@@ -258,98 +397,125 @@
     <div class="container">
         <header>
             <img src="LOGO1.png" alt="Logo Boonus" class="logo-img">
-            <p class="subtitle">Portal central de serviços, ferramentas analíticas e soluções integradas para escritórios e gestão financeira.</p>
+            <p class="subtitle">Ecossistema de inteligência de mercado para escritórios de investimentos e ferramentas práticas de gestão financeira pessoal.</p>
 
             <div class="hero-cta-box">
                 <div>
-                    <div class="hero-cta-title">Centralize metas, equipe e indicadores em tempo real</div>
-                    <div class="hero-cta-desc">Crie seu acesso ou explore o terminal ao vivo no navegador para conhecer o ecossistema Boonus.</div>
+                    <span class="hero-kicker">Foco B2B • Degustação Gratuita de 15 Dias</span>
+                    <div class="hero-cta-title">Eleve a autoridade do seu escritório na recepção e na mesa</div>
+                    <div class="hero-cta-desc">Teste todos os recursos com sua logo e sua equipe por 15 dias sem custo inicial — ou abra a TV ao vivo agora.</div>
                 </div>
                 <div class="hero-cta-actions">
-                    <a href="https://boonus.app.br/app/login.html" class="btn-cta-main">Acessar / Cadastrar no App</a>
+                    <a href="https://boonus.app.br/app/login.html" class="btn-cta-main">Iniciar Teste de 15 Dias</a>
                     <a href="https://boonus.app.br/tv/?cliente=boonus-inv" class="btn-cta-ghost">Ver TV ao Vivo</a>
+                    <a href="#para-voce" class="hero-pf-link">Sou pessoa física — ver soluções PF &darr;</a>
                 </div>
             </div>
         </header>
 
-        <main class="grid">
-            <!-- Solução 1: TV Boonus -->
-            <article class="card">
-                <div>
-                    <div class="card-header">
-                        <span class="icon">📺</span>
-                        <span class="badge badge-active">Disponível</span>
+        <main>
+            <!-- TRILHA 1: ESCRITÓRIOS (FOCO PRINCIPAL DE ASSINATURA) -->
+            <section class="section-block" aria-labelledby="titulo-escritorios">
+                <div class="section-header">
+                    <div class="section-title-group">
+                        <span class="section-tag">Assinatura</span>
+                        <h1 id="titulo-escritorios" class="section-title">Para o seu escritório de investimentos</h1>
                     </div>
-                    <h2>TV Boonus</h2>
-                    <p>Terminal de streaming para exibição contínua de cotações, notícias e indicadores econômicos.</p>
+                    <p class="section-subtitle">Presença visual, comunicação ao vivo e acompanhamento de performance do time.</p>
                 </div>
-                <a href="https://boonus.app.br/tv/?cliente=boonus-inv" class="btn btn-primary">Acessar Terminal &rarr;</a>
-            </article>
 
-            <!-- Solução 2: Gestão & Metas (/app) -->
-            <article class="card">
-                <div>
-                    <div class="card-header">
-                        <span class="icon">🎯</span>
-                        <span class="badge badge-active">Disponível</span>
-                    </div>
-                    <h2>Gestão de Metas &amp; Equipe</h2>
-                    <p>Acompanhamento de metas, ritmo por dias úteis, catálogo de produtos e produtividade da equipe.</p>
-                </div>
-                <a href="https://boonus.app.br/app/login.html" class="btn btn-primary">Entrar no Painel &rarr;</a>
-            </article>
+                <div class="grid-office">
+                    <article class="card card-office">
+                        <div>
+                            <div class="card-header">
+                                <span class="icon">📺</span>
+                                <span class="badge badge-active">Disponível</span>
+                            </div>
+                            <h2>TV Boonus</h2>
+                            <p>Terminal de streaming para exibição contínua de cotações da B3, câmbio, radar macro, banners e QR Code com a identidade do seu escritório.</p>
+                        </div>
+                        <a href="https://boonus.app.br/tv/?cliente=boonus-inv" class="btn btn-office">Acessar Terminal &rarr;</a>
+                    </article>
 
-            <!-- Solução 3: MyMoney -->
-            <article class="card">
-                <div>
-                    <div class="card-header">
-                        <span class="icon">💰</span>
-                        <span class="badge badge-active">Disponível</span>
-                    </div>
-                    <h2>MyMoney</h2>
-                    <p>Plataforma central para gestão financeira, controle de ativos e acompanhamento de recursos.</p>
+                    <article class="card card-office">
+                        <div>
+                            <div class="card-header">
+                                <span class="icon">🎯</span>
+                                <span class="badge badge-active">Disponível</span>
+                            </div>
+                            <h2>Gestão de Metas &amp; Equipe</h2>
+                            <p>Acompanhamento de metas, ritmo por dias úteis, catálogo de produtos e produtividade individual dos assessores em um único painel.</p>
+                        </div>
+                        <a href="https://boonus.app.br/app/login.html" class="btn btn-office">Entrar no Painel &rarr;</a>
+                    </article>
                 </div>
-                <a href="https://boonus.app.br/mymoney" class="btn btn-primary">Acessar MyMoney &rarr;</a>
-            </article>
 
-            <!-- Solução 4: Agenda -->
-            <article class="card">
-                <div>
-                    <div class="card-header">
-                        <span class="icon">📅</span>
-                        <span class="badge badge-active">Disponível</span>
-                    </div>
-                    <h2>Agenda</h2>
-                    <p>Painel de agendamentos para organização, marcação e acompanhamento de compromissos.</p>
+                <div class="office-note">
+                    <span><strong>Degustação de 15 dias:</strong> inclua sua logo, cadastre sua equipe e utilize todos os recursos sem custo inicial.</span>
+                    <a href="mailto:contato@boonus.app.br">Falar com a Boonus &rarr;</a>
                 </div>
-                <a href="https://tv.boonus.app.br/agenda" class="btn btn-primary">Acessar Agenda &rarr;</a>
-            </article>
+            </section>
 
-            <!-- Solução 5: Operações de Crédito -->
-            <article class="card">
-                <div>
-                    <div class="card-header">
-                        <span class="icon">💳</span>
-                        <span class="badge badge-active">Disponível</span>
+            <!-- TRILHA 2: PESSOAS FÍSICAS -->
+            <section id="para-voce" class="section-block" aria-labelledby="titulo-pf">
+                <div class="section-header">
+                    <div class="section-title-group">
+                        <span class="section-tag section-tag-pf">Pessoa Física</span>
+                        <h2 id="titulo-pf" class="section-title">Para você</h2>
                     </div>
-                    <h2>Operações de Crédito</h2>
-                    <p>Simulação, manutenção e controle de suas operações de crédito.</p>
+                    <p class="section-subtitle">Ferramentas de organização financeira, compromissos e simulações no dia a dia.</p>
                 </div>
-                <a href="https://boonus.app.br/credito" class="btn btn-primary">Acessar Crédito &rarr;</a>
-            </article>
 
-            <!-- Solução 6: Em breve / Futura Solução -->
-            <article class="card">
-                <div>
-                    <div class="card-header">
-                        <span class="icon">📊</span>
-                        <span class="badge badge-soon">Em Breve</span>
-                    </div>
-                    <h2>Consultoria &amp; Ferramentas</h2>
-                    <p>Módulos de suporte operacional, simulações personalizadas e relatórios estratégicos.</p>
+                <div class="grid-pf">
+                    <article class="card">
+                        <div>
+                            <div class="card-header">
+                                <span class="icon">💰</span>
+                                <span class="badge badge-active">Disponível</span>
+                            </div>
+                            <h2>MyMoney</h2>
+                            <p>Plataforma central para gestão financeira, controle de ativos e acompanhamento de recursos.</p>
+                        </div>
+                        <a href="https://boonus.app.br/mymoney" class="btn btn-primary">Acessar MyMoney &rarr;</a>
+                    </article>
+
+                    <article class="card">
+                        <div>
+                            <div class="card-header">
+                                <span class="icon">📅</span>
+                                <span class="badge badge-active">Disponível</span>
+                            </div>
+                            <h2>Agenda</h2>
+                            <p>Painel de agendamentos para organização, marcação e acompanhamento de compromissos.</p>
+                        </div>
+                        <a href="https://tv.boonus.app.br/agenda" class="btn btn-primary">Acessar Agenda &rarr;</a>
+                    </article>
+
+                    <article class="card">
+                        <div>
+                            <div class="card-header">
+                                <span class="icon">💳</span>
+                                <span class="badge badge-active">Disponível</span>
+                            </div>
+                            <h2>Operações de Crédito</h2>
+                            <p>Simulação, manutenção e controle de suas operações de crédito.</p>
+                        </div>
+                        <a href="https://boonus.app.br/credito" class="btn btn-primary">Acessar Crédito &rarr;</a>
+                    </article>
+
+                    <article class="card">
+                        <div>
+                            <div class="card-header">
+                                <span class="icon">📊</span>
+                                <span class="badge badge-soon">Em Breve</span>
+                            </div>
+                            <h2>Consultoria &amp; Ferramentas</h2>
+                            <p>Módulos de suporte operacional, simulações personalizadas e relatórios estratégicos.</p>
+                        </div>
+                        <a href="#" class="btn btn-disabled" tabindex="-1">Em Breve</a>
+                    </article>
                 </div>
-                <a href="#" class="btn btn-disabled" tabindex="-1">Em Breve</a>
-            </article>
+            </section>
         </main>
     </div>
 
